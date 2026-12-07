@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Positive milestones</title>
+<meta name="claude:search" content="Ein persönliches Countdown-Dashboard für positive Meilensteine: Ziele, Deadlines, laufende Dauer-Events, wiederkehrende Jahrestage und kleine Zwischen-Milestones mit Uhrzeit und Notizen. Oben steht die erste anstehende Etappe mit Live-Countdown, darunter eine Timeline zum Ziehen und Zoomen mit Mini-Übersicht, dann farbige Countdown-Karten. Gestaltet wie ein technisches Datenblatt in Schwarz und Off-White mit breiter Grotesk-Typo. Auch bekannt als Meilenstein-Tracker, Geburtstags-Countdown oder Zeitstrahl.">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Milestones">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: reduziert, technisch, zuversichtlich – ein Produkt-Datenblatt für gute Dinge, die kommen und die schon waren.
+   IDEA: Spezifikationsblatt deines Lebens; die Timeline ist ein Messband, das man unter der Lupe hin- und herschiebt.
+   PICTURE: Haarlinien-Timeline mit Zug-, Zoom- und Minimap-Steuerung, kleine Milestones als Ticks; darüber die erste Etappe groß.
+   COLOUR and TYPE: Off-White #f2f2ef / Schwarz #0a0a0a, Signal-Orange #ff4f12, je Etappe eigene Farbe; Archivo variabel (62–125).
+   LAYOUT: Titel, erste Etappe + Countdown, Timeline vollbreit, getönte Datenblatt-Karten, Daten & Sync. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2ef,#0a0a0a);--card:light-dark(#ffffff,#141414);--ink:light-dark(#0a0a0a,#f2f2ef);--mute:light-dark(#76766f,#8d8d86);--line:light-dark(#dcdcd6,#2a2a28);--acc:#ff4f12;--c1:light-dark(#0a0a0a,#f2f2ef);--c2:#ff4f12;--c3:light-dark(#2847ff,#6f86ff);--c4:light-dark(#9a9a92,#77776f);--c5:light-dark(#8d5cf6,#b394ff);--c6:light-dark(#00a37a,#3fd6a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Archivo",system-ui,sans-serif;font-variation-settings:"wdth" 100;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-weight:800;line-height:1.02;text-wrap:balance;margin:0;font-stretch:125%;font-variation-settings:"wdth" 125;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+.btn.solid{background:var(--ink);color:var(--bg)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.nums{font-variant-numeric:tabular-nums}.narrow{font-variation-settings:"wdth" 62;font-stretch:62%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.kicker{color:var(--mute);font-size:15px;margin:0 0 12px}
+.title{font-size:clamp(40px,7vw,88px);line-height:.95}
+.next{display:grid;grid-template-columns:minmax(0,1.2fr) auto;gap:20px 40px;align-items:end;margin-top:clamp(20px,3vw,36px);padding-top:18px;border-top:1px solid var(--ink)}
+.lbl{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.lbl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dot,var(--acc))}
+.next h2{font-size:clamp(26px,3.4vw,40px)}
+.next .meta{font-size:16px;color:var(--mute);margin:8px 0 0}
+.next .meta b{color:var(--acc);font-weight:700}
+.tick{display:flex;flex-wrap:nowrap}
+.tick div{border-left:1px solid var(--line);padding:2px clamp(8px,1.4vw,16px)}
+.tick b{display:block;font-size:clamp(44px,6vw,76px);font-weight:800;line-height:.9}
+.tick span{font-size:13px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:28px}
+.bar select{min-height:44px;border-radius:999px;border:1px solid var(--ink);background:transparent;padding:0 14px;font-size:16px}
+.sp{flex:1}
+.chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.status{font-size:13px;color:var(--mute);margin:10px 0 0}
+@media(max-width:760px){.next{grid-template-columns:1fr}}
+</style>
+<header class="band" style="padding-bottom:12px"><div class="wrap">
+  <p class="kicker" id="today"></p>
+  <h1 class="title">Positive milestones</h1>
+  <div class="next">
+    <div id="next"><p class="lbl">Erste Etappe</p><h2>Wird geladen …</h2></div>
+    <div class="tick nums" id="tick"></div>
+  </div>
+  <div class="bar">
+    <select id="cat" aria-label="Kategorie filtern"></select>
+    <label class="chk"><input type="checkbox" id="showDone"> Erledigte zeigen</label>
+    <span class="sp"></span>
+    <button class="btn solid" id="add">+ Etappe</button>
+  </div>
+  <p class="status" id="status"></p>
+</div></header>
+
+<style>
+.tlbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{min-height:42px;padding:0 13px;border:0;background:transparent;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.nav{display:flex;gap:8px;flex-wrap:nowrap}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--ink);background:transparent;cursor:pointer;font-size:18px;line-height:1;display:grid;place-items:center}
+.pill{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--acc);color:var(--acc);background:transparent;font-weight:700;cursor:pointer}
+.rng{font-weight:700;font-variation-settings:"wdth" 112;font-stretch:112%;white-space:nowrap}
+@media(max-width:640px){.tlbar h2{flex-basis:100%}.rng{order:9;flex-basis:100%}.tlbar .sp{display:none}}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:4px;outline-offset:3px}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.fig>svg.drag{cursor:grabbing}
+.chart text{font-family:"Archivo",system-ui,sans-serif}
+.mini{position:relative;height:58px;border-top:1px solid var(--line)}.mini>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pl 2.4s ease-out infinite}@keyframes pl{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.7);opacity:0}}
+</style>
+<section class="band" style="padding-top:20px"><div class="wrap">
+  <div class="tlbar">
+    <h2 style="font-size:24px;margin-right:6px">Timeline</h2>
+    <div class="seg" role="group" aria-label="Zoom" id="zoom"></div>
+    <span class="sp"></span>
+    <span class="rng nums" id="rng"></span>
+    <div class="nav"><button class="ib" id="prev" aria-label="Zurück">‹</button><button class="pill" id="goToday">Heute</button><button class="ib" id="nextB" aria-label="Weiter">›</button></div>
+  </div>
+  <div class="chart" tabindex="0" id="chart" aria-label="Timeline – mit Pfeiltasten verschieben, Plus und Minus zum Zoomen">
+    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Timeline aller Etappen"></svg></div>
+    <div class="mini" id="miniBox"><svg id="mini" aria-label="Übersicht: Ausschnitt verschieben"></svg></div>
+  </div>
+  <p class="hint">Ziehen zum Verschieben · Strg/⌘ + Scrollen oder zwei Finger zum Zoomen · unten in der Übersicht den Ausschnitt greifen oder an den Rändern aufziehen · kleine Striche über der Linie sind kleine Milestones</p>
+  <div class="legend" id="legend"></div>
+  <p class="hint" id="sampleNote" hidden>Das sind Beispiel-Etappen zum Start. Bearbeite oder lösche sie und trag deine eigenen ein.</p>
+</div></section>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.card{background:color-mix(in srgb,var(--c) 9%,var(--card));border:1px solid color-mix(in srgb,var(--c) 30%,var(--line));border-top:4px solid var(--c);border-radius:4px;padding:16px 18px 14px;display:flex;flex-direction:column;gap:10px}
+.card.done{opacity:.6}
+.chip{font-size:13px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:8px;flex-wrap:wrap}.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip em{font-style:normal;border:1px solid color-mix(in srgb,var(--c) 35%,var(--line));border-radius:999px;padding:0 8px;font-weight:500}
+.card h3{font-size:19px;line-height:1.15;margin:0;font-weight:700;font-variation-settings:"wdth" 112;font-stretch:112%}
+.big{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.big b{font-size:clamp(64px,7vw,84px);font-weight:800;line-height:.85;letter-spacing:-.01em;color:var(--c)}
+.big span{color:var(--mute);font-size:14px;line-height:1.3}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:0 12px;font-size:14px;border-top:1px solid color-mix(in srgb,var(--c) 25%,var(--line));margin:0}.spec dt,.spec dd{margin:0;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--c) 25%,var(--line))}.spec dt{color:var(--mute)}.spec dd{text-align:right}
+.prog{height:3px;background:color-mix(in srgb,var(--c) 22%,var(--line));position:relative}.prog i{position:absolute;inset:0 auto 0 0;background:var(--c)}
+.note{font-size:15px;margin:0}
+.subs summary{font-size:14px;font-weight:600;min-height:32px;cursor:pointer}
+.subs ol{list-style:none;margin:4px 0 0;padding:0;border-left:1px solid var(--c)}
+.subs li{padding:4px 0 8px 14px;position:relative;font-size:14px}
+.subs li::before{content:"";position:absolute;left:-4px;top:11px;width:7px;height:7px;border-radius:50%;background:var(--c)}
+.subs small{display:block;color:var(--mute);font-size:13px}
+.row{display:flex;gap:8px;align-items:center;margin-top:auto;padding-top:6px}
+.row .btn{min-height:40px;padding:0 14px;font-size:14px}
+.empty{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:28px;text-align:center}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 style="font-size:24px;margin-bottom:14px">Countdowns</h2>
+  <div class="cards" id="cards"></div>
+</div></section>
+
+<style>
+details.box{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px 18px;margin-bottom:12px}
+details.box>summary{cursor:pointer;font-weight:600;min-height:32px}
+textarea.json{width:100%;min-height:160px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:12px;font-size:14px;font-family:ui-monospace,monospace}
+.meta{font-size:14px;color:var(--mute)}
+.sync{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sync input{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:8px 12px;font-size:16px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <details class="box" id="syncBox" hidden><summary>Sync über GitHub <span class="meta" id="syncState"></span></summary>
+    <p class="meta">Deine Etappen liegen als <code>milestones.json</code> in einem <b>privaten</b> GitHub-Repo. App (iPhone, iPad, Mac) und Widget lesen von dort. Du brauchst ein Fine-grained Token, das nur dieses eine Repo lesen und schreiben darf (Contents: Read and write).</p>
+    <div class="sync"><input id="repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="besitzer/repo, z. B. timtikalu/milestones-data"></div>
+    <div class="sync" style="margin-top:8px"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"><button class="btn solid" id="tokSave">Verbinden</button></div>
+    <div class="row"><button class="btn" id="syncNow">Jetzt synchronisieren</button><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="widget/">Widget einrichten</a><button class="btn" id="tokDel">Trennen</button></div>
+  </details>
+  <details class="box"><summary>Daten sichern oder importieren</summary>
+    <p class="meta">Kopiere deine Etappen als JSON zur Sicherung oder zum Umzug in die App, oder füge gesicherte Daten ein und importiere sie.</p>
+    <textarea class="json" id="json" spellcheck="false"></textarea>
+    <div class="row"><button class="btn" id="copy">Kopieren</button><button class="btn" id="imp">Importieren</button><span class="meta" id="jmsg"></span></div>
+  </details>
+</div></section>
+
+<style>
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px;z-index:10}
+.ov[hidden]{display:none}
+.dlg{background:var(--bg);border-radius:6px;padding:22px;width:min(580px,100%);max-height:92vh;overflow:auto}
+.dlg h2{font-size:26px;margin-bottom:14px}
+.f{display:grid;gap:4px;margin-bottom:12px}.f>label,.f>span{font-size:14px;font-weight:600}.f[hidden]{display:none}
+.f input,.f select,.f textarea{min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--card);padding:8px 12px;font-size:16px;font-family:inherit;width:100%}
+.f textarea{min-height:70px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ink);border-radius:999px;overflow:hidden;margin-bottom:14px}
+.kinds button{min-height:42px;border:0;background:transparent;cursor:pointer;font-weight:600;font-size:14px}
+.kinds button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw button{width:36px;height:36px;border-radius:50%;border:2px solid var(--bg);outline:1px solid var(--line);cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+.sw .auto{width:auto;padding:0 12px;border-radius:999px;background:transparent;font-size:13px;font-weight:600;border:1px solid var(--line);outline:0}
+.sw .auto[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sw input[type=color]{width:44px;height:36px;padding:2px;border:1px solid var(--line);border-radius:999px;background:transparent;cursor:pointer}
+.subed{border:1px solid var(--line);border-radius:4px;padding:10px;margin-bottom:8px;display:grid;gap:8px;background:var(--card)}
+.subed .r{display:grid;grid-template-columns:1fr 110px 44px;gap:8px}
+.subed input{min-height:42px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:6px 10px;font-size:16px;width:100%}
+.subed .x{min-height:42px;border:1px solid var(--line);border-radius:4px;background:transparent;cursor:pointer;font-size:18px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 8px 8px 18px;display:flex;gap:12px;align-items:center;z-index:11}
+.toast[hidden]{display:none}.toast button{min-height:36px;border-radius:999px;border:0;padding:0 14px;font-weight:600;cursor:pointer;background:var(--bg);color:var(--ink)}
+@media(max-width:480px){.two{grid-template-columns:1fr}}
+</style>
+<div class="ov" id="ov" hidden><form class="dlg" id="form">
+  <h2 id="ftitle">Neue Etappe</h2>
+  <div class="kinds" role="group" aria-label="Art der Etappe">
+    <button type="button" data-k="once">Einmalig</button><button type="button" data-k="ongoing">Dauer-Event</button><button type="button" data-k="recurring">Wiederkehrend</button>
+  </div>
+  <div class="f"><label for="fT">Titel</label><input id="fT" maxlength="80" placeholder="z. B. Geburt unserer Tochter"></div>
+  <div class="two">
+    <div class="f" id="wS"><label for="fS" id="lS">Start (optional)</label><input id="fS" type="date"></div>
+    <div class="f"><label for="fD" id="lD">Ziel / Deadline</label><input id="fD" type="date"></div>
+  </div>
+  <div class="two">
+    <div class="f"><label for="fH" id="lH">Uhrzeit (optional)</label><input id="fH" type="time"></div>
+    <div class="f" id="wR" hidden><label for="fR">Rhythmus</label><select id="fR"><option value="yearly">Jährlich</option><option value="monthly">Monatlich</option><option value="weekly">Wöchentlich</option></select></div>
+  </div>
+  <div class="f" id="wW" hidden><label for="fW">Bezeichnung je Wiederholung</label><input id="fW" maxlength="30" placeholder="z. B. Geburtstag → „3. Geburtstag“"></div>
+  <div class="f"><label for="fC">Kategorie</label><select id="fC"></select></div>
+  <div class="f"><span>Farbe</span><div class="sw" id="sw"></div></div>
+  <div class="f"><label for="fN">Notiz (optional)</label><textarea id="fN" maxlength="240" placeholder="Worauf freust du dich?"></textarea></div>
+  <div class="f"><span>Kleine Milestones</span><div id="subs"></div><button type="button" class="btn" id="addSub" style="justify-self:start">+ Kleiner Milestone</button></div>
+  <p class="meta" id="ferr" style="color:var(--acc);margin:0 0 10px" hidden></p>
+  <div class="row"><button type="submit" class="btn solid">Speichern</button><button type="button" class="btn" id="cancel">Abbrechen</button><span class="sp"></span><button type="button" class="btn" id="del" style="border-color:var(--acc);color:var(--acc)">Löschen</button></div>
+</form></div>
+<div class="toast" id="toast" hidden><span id="tmsg"></span><button id="undo">Rückgängig</button></div>
+
+<script>
+{
+const CATS={privat:['Privat','--c1','#0a0a0a'],familie:['Familie','--c2','#ff4f12'],gesundheit:['Gesundheit & Sport','--c6','#00a37a'],projekt:['Projekt','--c3','#2847ff'],lernen:['Lernen','--c5','#8d5cf6'],job:['Job','--c4','#9a9a92']};
+const PAL=['#ff4f12','#ff2d78','#ffb000','#00a37a','#13b5c8','#2847ff','#8d5cf6','#b07a4f','#9a9a92'];
+const RECUR={weekly:'wöchentlich',monthly:'monatlich',yearly:'jährlich'};
+const KIND={once:'Einmalig',ongoing:'Dauer-Event',recurring:'Wiederkehrend'};
+const DAY=864e5,H48=48*36e5,$=id=>document.getElementById(id);
+const IS_ART=!!(window.claude&&window.claude.use);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const valid=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const vt=s=>/^\d{2}:\d{2}$/.test(s||'');
+const at=(s,t)=>{const d=pd(s);if(vt(t)){const[h,m]=t.split(':').map(Number);d.setHours(h,m)}return d};
+const sod=d=>{const r=new Date(d);r.setHours(0,0,0,0);return r};
+const days=d=>Math.round((sod(d)-today())/DAY);
+const fmt=(d,o={weekday:'short',day:'numeric',month:'long',year:'numeric'})=>d.toLocaleDateString('de-DE',o);
+const fS=d=>fmt(d,{day:'numeric',month:'short',year:'numeric'});
+const hm=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const hex=s=>/^#[0-9a-f]{6}$/i.test(s||'');
+const col=it=>hex(it.color)?it.color:`var(${(CATS[it.cat]||CATS.privat)[1]})`;
+const colHex=it=>hex(it.color)?it.color:(CATS[it.cat]||CATS.privat)[2];
+const uid=()=>Math.random().toString(36).slice(2,10);
+const tag=n=>n===1?'Tag':'Tage';
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* recurrence */
+const addM=(b,n)=>{const d=new Date(b.getFullYear(),b.getMonth()+n,1,b.getHours(),b.getMinutes());d.setDate(Math.min(b.getDate(),new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d};
+const base=it=>at(it.date,it.time);
+function occAt(it,i){const b=base(it);if(it.recur==='weekly'){const r=new Date(b);r.setDate(b.getDate()+7*i);return r}return addM(b,it.recur==='yearly'?12*i:i)}
+function firstIdx(it,from){const b=base(it);if(from<=b)return 0;
+  if(it.recur==='weekly')return Math.max(0,Math.floor((from-b)/(7*DAY))-1);
+  const mo=(from.getFullYear()-b.getFullYear())*12+from.getMonth()-b.getMonth();return Math.max(0,it.recur==='yearly'?Math.floor(mo/12)-1:mo-1)}
+const fromFor=it=>vt(it.time)?new Date():today();
+function nextOccI(it,from=fromFor(it)){let i=firstIdx(it,from),d=occAt(it,i),g=0;while(d<from&&g++<80)d=occAt(it,++i);return[d,i]}
+function occs(it,a,b){const r=[];let i=firstIdx(it,a),d=occAt(it,i),g=0;while(d<=b&&g++<400){if(d>=a)r.push([d,i]);d=occAt(it,++i)}return r}
+const noun=it=>it.noun||(it.recur==='yearly'?'Jahrestag':'Mal');
+const occName=(it,i)=>i===0?(base(it)<new Date()?'Ursprung':'Start'):`${i}. ${noun(it)}`;
+function age(a,b){let y=b.getFullYear()-a.getFullYear(),m=b.getMonth()-a.getMonth(),d=b.getDate()-a.getDate();
+  if(d<0){m--;d+=new Date(b.getFullYear(),b.getMonth(),0).getDate()}if(m<0){y--;m+=12}
+  return [[y,'Jahr','Jahre'],[m,'Monat','Monate'],[d,'Tag','Tage']].filter(x=>x[0]).map(([n,s,p])=>`${n} ${n===1?s:p}`).join(', ')||'heute'}
+
+const ok=it=>it.kind==='ongoing'?valid(it.start):valid(it.date);
+function eff(it){
+  if(it.kind==='recurring')return nextOccI(it)[0];
+  if(it.kind==='ongoing'){const s=at(it.start,it.time);if(s>fromFor(it))return s;return valid(it.date)?pd(it.date):null}
+  return at(it.date,it.time)}
+const sortKey=it=>{const e=eff(it);return e?+e:+pd(it.start)};
+/* countdown text: hours under 48 h */
+function cd(t,hasTime){
+  const ms=t-new Date(),d=days(t);
+  if(!hasTime&&d===0)return{big:'Heute',unit:'',short:'heute',d,ph:'heute'};
+  if(ms>0&&ms<H48){if(ms<36e5){const m=Math.max(1,Math.ceil(ms/6e4));return{big:m,unit:'Min',short:`${m} Min`,d,ph:`in ${m} Min`}}
+    const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4);return{big:h,unit:`Std ${m} Min`,short:`${h} Std`,d,ph:`in ${h} Std ${m} Min`}}
+  if(ms<=0&&ms>-H48&&hasTime){const h=Math.floor(-ms/36e5);return{big:h<1?'Jetzt':h,unit:h<1?'':'Std her',short:h<1?'jetzt':`vor ${h} Std`,d,ph:h<1?'jetzt':`vor ${h} Std`}}
+  if(d>0)return{big:d,unit:tag(d),short:`${d} T`,d,ph:`in ${d} ${d===1?'Tag':'Tagen'}`};
+  if(d===0)return{big:'Heute',unit:'',short:'heute',d,ph:'heute'};
+  return{big:-d,unit:`${tag(-d)} her`,short:`−${-d} T`,d,ph:`vor ${-d} ${-d===1?'Tag':'Tagen'}`};
+}
+
+const add=n=>{const d=today();d.setDate(d.getDate()+n);return iso(d)};
+const SAMPLE=[
+ {title:'Date-Night',kind:'once',start:'',date:add(1),time:'19:30',cat:'privat',color:'#ff2d78',note:'Tisch ist reserviert.'},
+ {title:'Heiligabend',kind:'once',start:'2026-12-01',date:'2026-12-24',time:'18:00',cat:'familie',note:'Geschenke bis 20.12. besorgt haben.'},
+ {title:'Familien-Ausflug',kind:'recurring',recur:'monthly',date:'2026-12-12',time:'',cat:'familie',color:'#ffb000',note:'Jeden Monat ein neues Ziel.'},
+ {title:'Einzug ins Haus',kind:'recurring',recur:'yearly',noun:'Jahrestag',date:'2022-04-09',time:'11:00',cat:'privat',color:'#13b5c8',note:'',
+   subs:[{date:'2022-06-18',time:'',title:'Garten fertig angelegt',note:'Sonnig, 24 °C'},{date:'2023-12-24',time:'17:00',title:'Erstes Weihnachten mit Kamin',note:'Schnee über Nacht'},{date:'2025-05-01',time:'',title:'Terrasse fertig',note:''}]},
+ {title:'Lauf-Streak',kind:'ongoing',start:'2026-11-15',date:'',cat:'gesundheit',note:'Jeden Tag mindestens 2 km.'},
+ {title:'Steuer-App: erste Version läuft',kind:'once',start:'2026-12-04',date:'2027-02-28',cat:'projekt',note:'',subs:[{date:'2026-12-20',time:'',title:'Beleg-Import fertig',note:''},{date:'2027-01-31',time:'',title:'Beta auf dem iPhone',note:''}]},
+ {title:'Italienisch bis A2',kind:'ongoing',start:'2026-10-01',date:'2027-06-30',cat:'lernen',note:''},
+ {title:'Sommerurlaub',kind:'ongoing',start:'2027-08-02',date:'2027-08-16',cat:'familie',color:'#00a37a',note:''}
+];
+
+let items=[],cat='all',showDone=false,isSample=false,docRef=null,editId=null,fKind='once',fColor='',lastDel=null,saveT=null,toastT,sync=null;
+const normSub=s=>({id:s.id||uid(),date:valid(s.date)?s.date:'',time:vt(s.time)?s.time:'',title:String(s.title||'').slice(0,80),note:String(s.note||'').slice(0,160)});
+const norm=x=>({id:x.id||uid(),title:String(x.title||'').slice(0,80),kind:KIND[x.kind]?x.kind:'once',recur:RECUR[x.recur]?x.recur:'yearly',noun:String(x.noun||'').slice(0,30),
+  start:valid(x.start)?x.start:'',date:valid(x.date)?x.date:'',time:vt(x.time)?x.time:'',cat:CATS[x.cat]?x.cat:'privat',color:hex(x.color)?x.color:'',
+  note:String(x.note||'').slice(0,240),done:!!x.done,subs:Array.isArray(x.subs)?x.subs.slice(0,60).map(normSub).filter(s=>s.date&&s.title):[]});
+
+/* widget feed: upcoming moments for the next 400 days */
+function feed(){
+  const now=new Date(),end=new Date(+now+400*DAY),r=[];
+  for(const it of items){if(it.done||!ok(it))continue;const c=colHex(it),k=(CATS[it.cat]||CATS.privat)[0];
+    if(it.kind==='recurring'){for(const[d,i] of occs(it,today(),end).slice(0,8))r.push({t:+d,allDay:!vt(it.time),title:it.title,label:occName(it,i),color:c,cat:k})}
+    else if(it.kind==='ongoing'){const s=at(it.start,it.time);if(s>=today())r.push({t:+s,allDay:!vt(it.time),title:it.title,label:'Start',color:c,cat:k});
+      if(valid(it.date)&&pd(it.date)>=today())r.push({t:+pd(it.date),allDay:true,title:it.title,label:'Ende',color:c,cat:k})}
+    else{const d=at(it.date,it.time);if(d>=today())r.push({t:+d,allDay:!vt(it.time),title:it.title,label:'',color:c,cat:k})}
+    for(const s of it.subs){const d=at(s.date,s.time);if(d>=today()&&d<=end)r.push({t:+d,allDay:!vt(s.time),title:s.title,label:it.title,color:c,cat:k})}}
+  return r.sort((a,b)=>a.t-b.t).slice(0,150);
+}
+
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem('et-items')||'null');if(Array.isArray(v))return v.map(norm)}catch(e){}return null}
+const setStatus=t=>$('status').textContent=t;
+function persist(){
+  isSample=false;try{localStorage.setItem('et-items',JSON.stringify(items));localStorage.setItem('et-dirty','1')}catch(e){}
+  clearTimeout(saveT);saveT=setTimeout(async()=>{
+    if(docRef){try{await docRef.set({items,updated:Date.now()});setStatus('Gespeichert in deinem Claude-Konto – überall abrufbar.')}catch(e){setStatus('Speichern im Konto fehlgeschlagen – lokal gesichert.')}}
+    if(sync)sync.push();
+  },sync?1500:500);
+}
+const visible=()=>items.filter(i=>ok(i)&&(showDone||!i.done)&&(cat==='all'||i.cat===cat)).sort((a,b)=>sortKey(a)-sortKey(b));
+function nextUp(){return items.filter(i=>ok(i)&&!i.done&&eff(i)&&eff(i)>=fromFor(i)).sort((a,b)=>eff(a)-eff(b))[0]}
+const hasT=it=>vt(it.time)&&(it.kind!=='ongoing'||at(it.start,it.time)>new Date());
+
+/* ---------- Hero ---------- */
+function renderHero(){
+  $('today').textContent='Heute ist '+fmt(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const n=nextUp(),act=items.filter(i=>!i.done&&ok(i)),t=today();
+  const soon=act.filter(i=>eff(i)&&days(eff(i))>=0&&days(eff(i))<=30).length;
+  const run=act.filter(i=>i.kind==='ongoing'&&pd(i.start)<=t&&(!valid(i.date)||pd(i.date)>=t)).length;
+  const sum=`${soon} Etappe${soon===1?'':'n'} in den nächsten 30 Tagen · ${run} läuft gerade`;
+  if(!n){$('next').innerHTML=`<p class="lbl">Erste Etappe</p><h2>Noch nichts geplant</h2><p class="meta">Leg deinen nächsten positiven Meilenstein an. ${sum}</p>`;return}
+  const e=eff(n),c=cd(e,hasT(n));
+  let what='';
+  if(n.kind==='ongoing')what=pd(n.start)>t?'beginnt':'endet';
+  if(n.kind==='recurring')what=occName(n,nextOccI(n)[1]);
+  $('next').innerHTML=`<p class="lbl" style="--dot:${col(n)}">Erste Etappe</p><h2>${esc(n.title)}</h2>
+    <p class="meta">${fmt(e)}${hasT(n)?', '+hm(e)+' Uhr':''}${what?' · '+esc(what):''} · <b>${c.ph}</b><br>${sum}</p>`;
+}
+function tick(){
+  const n=nextUp(),el=$('tick');if(!n){el.innerHTML='';return}
+  const ms=Math.max(0,eff(n)-new Date());
+  el.innerHTML=[[Math.floor(ms/DAY),'Tage'],[Math.floor(ms/36e5)%24,'Std'],[Math.floor(ms/6e4)%60,'Min'],[Math.floor(ms/1e3)%60,'Sek']]
+    .map(([v,l])=>`<div><b class="narrow">${String(v).padStart(2,'0')}</b><span>${l}</span></div>`).join('');
+}
+
+/* ---------- Timeline view ---------- */
+const MONTH=30.44*DAY,MINS=3*DAY,MAXS=40*365*DAY;
+const PRESETS=[['1 W',.25],['1 M',1],['3 M',3],['6 M',6],['1 J',12],['Alles',0]];
+let vs,ve,geo={pl:0,pw:1,W:1},raf=0,anim=0;
+function domain(){
+  const t=+today();let lo=t,hi=t+90*DAY;
+  for(const i of items){if(!ok(i))continue;
+    if(valid(i.start))lo=Math.min(lo,+pd(i.start));
+    if(valid(i.date)){lo=Math.min(lo,+pd(i.date));if(i.kind!=='recurring')hi=Math.max(hi,+pd(i.date))}
+    for(const s of i.subs){lo=Math.min(lo,+pd(s.date));hi=Math.max(hi,+pd(s.date))}
+    if(i.kind==='recurring')hi=Math.max(hi,t+365*DAY);
+    if(i.kind==='ongoing'&&!valid(i.date))hi=Math.max(hi,t+180*DAY)}
+  return[lo-20*DAY,hi+30*DAY];
+}
+function presetView(m){if(!m)return domain();const s=m*MONTH,a=+new Date()-s*.08;return[a,a+s]}
+function setView(a,b){const s=Math.min(MAXS,Math.max(MINS,b-a));if(b-a===s){vs=a;ve=b}else{const c=(a+b)/2;vs=c-s/2;ve=c+s/2}queue()}
+function queue(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawTL()})}
+function animateTo(a,b){cancelAnimationFrame(anim);if(reduce){setView(a,b);return}
+  const a0=vs,b0=ve,t0=performance.now(),D=320;
+  const step=now=>{const k=Math.min(1,(now-t0)/D),e=1-Math.pow(1-k,3);vs=a0+(a-a0)*e;ve=b0+(b-b0)*e;drawTL();if(k<1)anim=requestAnimationFrame(step)};
+  anim=requestAnimationFrame(step)}
+function ticks(a,b){
+  const span=(b-a)/DAY,r=[];
+  if(span<=10){const d=sod(new Date(a));if(+d<a)d.setDate(d.getDate()+1);for(;+d<=b;d.setDate(d.getDate()+1))r.push([new Date(d),d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric'}).replace('.',''),d.getDay()===1]);return r}
+  if(span<=70){const d=sod(new Date(a));d.setDate(d.getDate()+((8-d.getDay())%7));
+    for(;+d<=b;d.setDate(d.getDate()+7))r.push([new Date(d),`${d.getDate()}.${d.getMonth()+1}.`,d.getDate()<=7]);return r}
+  const st=span<=900?1:span<=2200?3:span<=5000?12:60,d=sod(new Date(a));d.setDate(1);
+  if(+d<a)d.setMonth(d.getMonth()+1);
+  while(d.getMonth()%Math.min(st,12))d.setMonth(d.getMonth()+1);
+  if(st===60)while(d.getFullYear()%5)d.setFullYear(d.getFullYear()+1);
+  for(;+d<=b;d.setMonth(d.getMonth()+st)){const m=d.getMonth(),y=String(d.getFullYear());
+    const l=st>=12?y:st===3?`Q${m/3+1} ’${y.slice(2)}`:d.toLocaleDateString('de-DE',{month:'short'}).replace('.','')+(m===0?' ’'+y.slice(2):'');
+    r.push([new Date(d),l,m===0])}
+  return r;
+}
+const fmtR=d=>d.toLocaleDateString('de-DE',{month:'short',year:'numeric'}).replace('.','');
+function drawTL(){drawChart();drawMini();
+  $('rng').textContent=`${fmtR(new Date(vs))} – ${fmtR(new Date(ve))}`;
+  const s=ve-vs;document.querySelectorAll('#zoom button').forEach(b=>{const[a,c]=presetView(+b.dataset.m);b.setAttribute('aria-pressed',Math.abs((c-a)-s)/s<.03)})}
+
+function drawChart(){
+  const s=$('svg'),fig=$('fig'),list=visible(),W0=fig.clientWidth,narrow=W0<560;
+  const rowH=narrow?62:56,top=46;
+  fig.style.height=Math.max(220,top+Math.max(list.length,2)*rowH+12)+'px';
+  const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const lab=narrow?0:Math.min(250,W*.27),pl=lab+(narrow?14:8),pr=narrow?64:80,pw=W-pl-pr;
+  geo={pl,pw,W};
+  const X=d=>pl+(+d-vs)/(ve-vs)*pw,xr=pl+pw,now=new Date(),xT=X(now),nx=nextUp(),v0=new Date(vs),v1=new Date(ve);
+  let back='',plot='',fore='';
+  back+=`<defs><clipPath id="cp"><rect x="${pl}" y="0" width="${pw}" height="${H}"/></clipPath><linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="fm"><rect x="0" y="0" width="${W}" height="${H}" fill="url(#fade)"/></mask></defs>`;
+  back+=`<line x1="0" x2="${W}" y1="${top}" y2="${top}" stroke="var(--ink)"/>`;
+  let lastX=-99;
+  for(const[d,l,major] of ticks(vs,ve)){const x=X(d);
+    plot+=`<line x1="${x}" x2="${x}" y1="${top}" y2="${H}" stroke="var(--line)" ${major?'':'stroke-dasharray="1 4"'}/><line x1="${x}" x2="${x}" y1="${top-6}" y2="${top}" stroke="var(--ink)"/>`;
+    if(x-lastX>46&&Math.abs(x-xT)>34&&x<xr-8){plot+=`<text x="${x+5}" y="${top-10}" font-size="12" fill="var(--mute)" font-weight="${major?700:400}">${l}</text>`;lastX=x}}
+  if(!list.length)fore+=`<text x="${W/2}" y="${top+50}" text-anchor="middle" font-size="15" fill="var(--mute)">Keine Etappen in dieser Auswahl.</text>`;
+  list.forEach((it,i)=>{
+    const y=top+i*rowH,c=it.done?'var(--mute)':col(it),cy=narrow?y+rowH-16:y+rowH/2+6,e=eff(it);
+    back+=`<line x1="0" x2="${W}" y1="${y+rowH}" y2="${y+rowH}" stroke="var(--line)"/>`;
+    const max=narrow?40:Math.floor(lab/7.6),tt=it.title.length>max?it.title.slice(0,max-1)+'…':it.title;
+    let sub;
+    if(it.kind==='recurring')sub=it.recur==='yearly'?`seit ${fS(base(it))}`:RECUR[it.recur][0].toUpperCase()+RECUR[it.recur].slice(1);
+    else if(it.kind==='ongoing')sub=valid(it.date)?`${fS(pd(it.start))} – ${fS(pd(it.date))}`:`seit ${fS(pd(it.start))}, offen`;
+    else sub=fS(pd(it.date))+(vt(it.time)?', '+it.time:'');
+    if(narrow)fore+=`<text x="14" y="${y+20}" font-size="14" font-weight="600" fill="var(--ink)">${esc(tt)}</text><text x="${W-14}" y="${y+20}" font-size="12" text-anchor="end" fill="var(--mute)">${esc(sub)}</text>`;
+    else fore+=`<text x="16" y="${y+rowH/2-1}" font-size="14" font-weight="600" fill="var(--ink)">${esc(tt)}</text><text x="16" y="${y+rowH/2+16}" font-size="12" fill="var(--mute)">${esc(sub)}</text>`;
+    let tgt=null,lbl='';
+    if(it.kind==='recurring'){
+      const b0=base(it),xb=X(b0);
+      plot+=`<line x1="${Math.max(pl,xb)}" x2="${xr}" y1="${cy}" y2="${cy}" stroke="${c}" opacity=".3"/>`;
+      const os=occs(it,v0,v1);
+      if(os.length<=160){const gap=os.length>1?X(os[1][0])-X(os[0][0]):999;
+        for(const[o,k] of os){const isN=+o===+e,past=o<now;
+          if(k===0&&o<now)plot+=`<rect x="${X(o)-5}" y="${cy-5}" width="10" height="10" fill="${c}"><title>${esc(it.title)} · ${fS(o)}</title></rect>`;
+          else plot+=`<circle cx="${X(o)}" cy="${cy}" r="${isN?5:3.2}" fill="${past||isN?c:'var(--card)'}" stroke="${c}" stroke-width="1.5" opacity="${past?.5:1}"><title>${esc(occName(it,k))} · ${fS(o)}</title></circle>`;
+          if(gap>26&&k>0&&!isN&&it.recur==='yearly')plot+=`<text x="${X(o)}" y="${cy+17}" font-size="10.5" text-anchor="middle" fill="var(--mute)" class="nums">${k}</text>`}}
+      else plot+=`<line x1="${pl}" x2="${xr}" y1="${cy}" y2="${cy}" stroke="${c}" stroke-width="3" stroke-dasharray="1 3"/>`;
+      tgt=e;lbl='';
+    }else if(it.kind==='ongoing'){
+      const s0=pd(it.start),open=!valid(it.date),e0=open?null:pd(it.date);
+      const xs=X(s0),xe=open?Math.max(xr+40,xT):X(e0);
+      plot+=`<rect x="${xs}" y="${cy-6}" width="${Math.max(2,xe-xs)}" height="12" rx="6" fill="${c}" opacity=".16" ${open?'mask="url(#fm)"':''}/>`;
+      const xp=it.done?xe:Math.min(Math.max(xT,xs),xe);
+      if(xp>xs)plot+=`<line x1="${xs}" x2="${xp}" y1="${cy}" y2="${cy}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
+      plot+=`<line x1="${xs}" x2="${xs}" y1="${cy-8}" y2="${cy+8}" stroke="${c}" stroke-width="1.5"/>`;
+      if(!open)plot+=`<line x1="${xe}" x2="${xe}" y1="${cy-8}" y2="${cy+8}" stroke="${c}" stroke-width="1.5"/>`;
+      if(s0>today()){tgt=at(it.start,it.time);lbl=''}
+      else if(open){const d=-days(s0);const lx=Math.min(Math.max(xT,pl),xr-60)+10;fore+=`<text x="${lx}" y="${cy+5}" font-size="15" font-weight="700" fill="${c}" class="narrow nums" paint-order="stroke" stroke="var(--card)" stroke-width="4">seit ${d} T</text>`}
+      else if(e0>=today()){tgt=e0;lbl=`noch ${cd(e0,false).short}`}
+      else{tgt=e0;lbl='beendet'}
+    }else{
+      const dE=at(it.date,it.time),xe=X(dE);
+      const xs=valid(it.start)?X(pd(it.start)):Math.min(xT,xe);
+      if(xe>xs){plot+=`<line x1="${xs}" x2="${xe}" y1="${cy}" y2="${cy}" stroke="${c}" stroke-dasharray="2 3" opacity=".7"/>`;
+        const xp=it.done?xe:Math.min(Math.max(xT,xs),xe);if(xp>xs)plot+=`<line x1="${xs}" x2="${xp}" y1="${cy}" y2="${cy}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
+        if(valid(it.start))plot+=`<line x1="${xs}" x2="${xs}" y1="${cy-6}" y2="${cy+6}" stroke="${c}" stroke-width="1.5"/>`}
+      if(nx&&nx.id===it.id)plot+=`<circle class="pulse" cx="${xe}" cy="${cy}" r="10" fill="none" stroke="${c}"/>`;
+      plot+=`<circle cx="${xe}" cy="${cy}" r="5" fill="${it.done?'var(--card)':c}" stroke="${c}" stroke-width="1.5"/>`;
+      tgt=dE;
+    }
+    /* small milestones */
+    let lastS=-99;
+    for(const sm of [...it.subs].sort((a,b)=>pd(a.date)-pd(b.date))){const d=at(sm.date,sm.time);if(d<v0||d>v1)continue;const x=X(d),past=d<now;
+      plot+=`<g><title>${esc(sm.title)} · ${fS(d)}${vt(sm.time)?', '+sm.time:''}${sm.note?' · '+esc(sm.note):''}</title><line x1="${x}" x2="${x}" y1="${cy-15}" y2="${cy-3}" stroke="${c}" stroke-width="1.5"/><circle cx="${x}" cy="${cy-16}" r="3" fill="${past?c:'var(--card)'}" stroke="${c}" stroke-width="1.5"/></g>`;
+      if(!narrow&&x-lastS>90&&x<xr-40){const st=sm.title.length>16?sm.title.slice(0,15)+'…':sm.title;plot+=`<text x="${x+6}" y="${cy-13}" font-size="11" fill="var(--mute)" paint-order="stroke" stroke="var(--card)" stroke-width="3">${esc(st)}</text>`;lastS=x}}
+    if(tgt){
+      const c2=cd(tgt,hasT(it)||(it.kind==='recurring'&&vt(it.time)));if(!lbl)lbl=it.done?'✓':c2.short;
+      const x=X(tgt),hot=!it.done&&c2.d>=0&&c2.d<=7,fill=hot?'var(--acc)':'var(--ink)';
+      if(nx&&nx.id===it.id&&it.kind!=='once')plot+=`<circle class="pulse" cx="${x}" cy="${cy}" r="10" fill="none" stroke="${c}"/>`;
+      if(x>xr)fore+=`<path d="M${xr+4} ${cy-4}l6 4l-6 4" fill="none" stroke="${c}" stroke-width="1.5"/><text x="${xr+14}" y="${cy+5}" font-size="15" font-weight="700" fill="${fill}" class="narrow nums">${it.done?'✓':c2.short.replace('noch ','')}</text>`;
+      else if(x<pl)fore+=`<path d="M${pl+10} ${cy-4}l-6 4l6 4" fill="none" stroke="${c}" stroke-width="1.5"/>`;
+      else fore+=`<text x="${x+(x>xr-56?-12:12)}" y="${cy+5}" font-size="15" font-weight="700" text-anchor="${x>xr-56?'end':'start'}" fill="${fill}" class="narrow nums" paint-order="stroke" stroke="var(--card)" stroke-width="4">${lbl}</text>`;
+    }
+  });
+  if(xT>=pl&&xT<=xr)fore+=`<line x1="${xT}" x2="${xT}" y1="${top}" y2="${H}" stroke="var(--acc)"/><rect x="${xT-26}" y="${top-28}" width="52" height="20" rx="10" fill="var(--acc)"/><text x="${xT}" y="${top-14}" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">Heute</text>`;
+  s.innerHTML=back+`<g clip-path="url(#cp)">${plot}</g>`+fore;
+}
+
+function drawMini(){
+  const s=$('mini'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const[lo,hi]=domain(),A=Math.min(lo,vs),B=Math.max(hi,ve),X=d=>8+(+d-A)/(B-A)*(W-16);
+  const list=visible(),n=Math.max(list.length,1),rh=Math.min(6,(H-14)/n);
+  let g='';
+  list.forEach((it,i)=>{const y=7+i*rh+rh/2,c=col(it);let a,b;
+    if(it.kind==='recurring'){a=pd(it.date);b=new Date(B)}
+    else if(it.kind==='ongoing'){a=pd(it.start);b=valid(it.date)?pd(it.date):new Date(B)}
+    else{a=valid(it.start)?pd(it.start):pd(it.date);b=pd(it.date)}
+    g+=`<line x1="${X(a)}" x2="${Math.max(X(b),X(a)+2)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${Math.max(1.5,rh-2)}" stroke-linecap="round" opacity=".75"/>`});
+  const xT=X(new Date());g+=`<line x1="${xT}" x2="${xT}" y1="2" y2="${H-2}" stroke="var(--acc)"/>`;
+  const x1=X(vs),x2=X(ve);
+  g+=`<rect x="0" y="0" width="${Math.max(0,x1)}" height="${H}" fill="var(--bg)" opacity=".7"/><rect x="${x2}" y="0" width="${Math.max(0,W-x2)}" height="${H}" fill="var(--bg)" opacity=".7"/>`;
+  g+=`<rect x="${x1}" y="1" width="${Math.max(4,x2-x1)}" height="${H-2}" fill="none" stroke="var(--ink)" stroke-width="1.5" rx="3"/>`;
+  g+=`<rect x="${x1-3}" y="${H/2-9}" width="6" height="18" rx="3" fill="var(--ink)"/><rect x="${x2-3}" y="${H/2-9}" width="6" height="18" rx="3" fill="var(--ink)"/>`;
+  s.innerHTML=g;s._map={A,B,W};
+}
+
+/* ---------- Interaction: main chart ---------- */
+{
+  const svg=$('svg'),pts=new Map();let g0=null;
+  const snap=()=>({vs,ve,xs:[...pts.values()]});
+  svg.addEventListener('pointerdown',e=>{if(e.button>0)return;svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,e.clientX);g0=snap();svg.classList.add('drag');cancelAnimationFrame(anim)});
+  svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!g0)return;pts.set(e.pointerId,e.clientX);
+    const xs=[...pts.values()],L=svg.getBoundingClientRect().left+geo.pl,span0=g0.ve-g0.vs;
+    if(xs.length===1&&g0.xs.length===1){const dt=-(xs[0]-g0.xs[0])/geo.pw*span0;setView(g0.vs+dt,g0.ve+dt)}
+    else if(xs.length>=2&&g0.xs.length>=2){
+      const d0=Math.abs(g0.xs[0]-g0.xs[1])||1,d1=Math.abs(xs[0]-xs[1])||1,m0=(g0.xs[0]+g0.xs[1])/2,m1=(xs[0]+xs[1])/2;
+      const span=Math.min(MAXS,Math.max(MINS,span0*d0/d1)),t=g0.vs+(m0-L)/geo.pw*span0,a=t-(m1-L)/geo.pw*span;setView(a,a+span)}});
+  const up=e=>{pts.delete(e.pointerId);g0=snap();if(!pts.size)svg.classList.remove('drag')};
+  svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+  svg.addEventListener('wheel',e=>{
+    const span=ve-vs,L=svg.getBoundingClientRect().left+geo.pl;
+    if(e.ctrlKey||e.metaKey){e.preventDefault();cancelAnimationFrame(anim);
+      const f=Math.exp(e.deltaY*.0025),ns=Math.min(MAXS,Math.max(MINS,span*f)),t=vs+(e.clientX-L)/geo.pw*span,a=t-(e.clientX-L)/geo.pw*ns;setView(a,a+ns)}
+    else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey){e.preventDefault();cancelAnimationFrame(anim);
+      const dt=(e.deltaX||e.deltaY)/geo.pw*span;setView(vs+dt,ve+dt)}
+  },{passive:false});
+  $('chart').addEventListener('keydown',e=>{const s=ve-vs;
+    if(e.key==='ArrowLeft'){e.preventDefault();animateTo(vs-s*.2,ve-s*.2)}
+    else if(e.key==='ArrowRight'){e.preventDefault();animateTo(vs+s*.2,ve+s*.2)}
+    else if(e.key==='+'||e.key==='='){e.preventDefault();zoomBy(.7)}
+    else if(e.key==='-'){e.preventDefault();zoomBy(1/.7)}
+    else if(e.key==='Home'||e.key==='h'){e.preventDefault();goToday()}});
+}
+function zoomBy(f){const c=(vs+ve)/2,s=Math.min(MAXS,Math.max(MINS,(ve-vs)*f));animateTo(c-s/2,c+s/2)}
+function goToday(){const s=ve-vs,a=+new Date()-s*.08;animateTo(a,a+s)}
+
+/* ---------- Interaction: minimap ---------- */
+{
+  const m=$('mini');let mode=null,off=0,ref=0;
+  const tAt=x=>{const{A,B,W}=m._map;return A+(x-8)/(W-16)*(B-A)};
+  m.addEventListener('pointerdown',e=>{if(!m._map)return;m.setPointerCapture(e.pointerId);cancelAnimationFrame(anim);
+    const r=m.getBoundingClientRect(),x=e.clientX-r.left,{A,B,W}=m._map,X=d=>8+(d-A)/(B-A)*(W-16),x1=X(vs),x2=X(ve);
+    if(Math.abs(x-x1)<10)mode='l';else if(Math.abs(x-x2)<10)mode='r';
+    else if(x>x1&&x<x2){mode='m';off=tAt(x)-vs}
+    else{const s=ve-vs,c=tAt(x);setView(c-s/2,c+s/2);mode='m';off=s/2}
+    ref=r.left});
+  m.addEventListener('pointermove',e=>{if(!mode)return;const t=tAt(e.clientX-ref),s=ve-vs;
+    if(mode==='m')setView(t-off,t-off+s);
+    else if(mode==='l'&&ve-t>=MINS){vs=Math.max(ve-MAXS,t);queue()}
+    else if(mode==='r'&&t-vs>=MINS){ve=Math.min(vs+MAXS,t);queue()}});
+  const end=()=>{mode=null};m.addEventListener('pointerup',end);m.addEventListener('pointercancel',end);
+}
+
+/* ---------- Cards ---------- */
+function cardInfo(it){
+  const t=today(),now=new Date(),r={big:'',unit:'',spec:[],p:null,d:null};
+  const pct=(a,b)=>{const tot=b-a;return tot>0?Math.min(100,Math.max(0,(now-a)/tot*100)):100};
+  const put=c=>{r.big=c.big;r.unit=c.unit;r.d=c.d};
+  if(it.done){r.big='✓';r.unit='erledigt'}
+  if(it.kind==='recurring'){const[n,i]=nextOccI(it),b=base(it);
+    if(!it.done){const c=cd(n,vt(it.time));put(c);r.unit=(c.unit?c.unit+' ':'')+(c.big==='Heute'?'ist ':'bis zum ')+esc(occName(it,i))}
+    if(it.recur==='yearly'){if(b<now)r.spec.push(['Vergangen',age(b,now)])}
+    r.spec.push(['Nächstes Mal',fmt(n)+(vt(it.time)?', '+it.time:'')],['Ursprung',fS(b)+(vt(it.time)?', '+it.time+' Uhr':'')],['Rhythmus',RECUR[it.recur][0].toUpperCase()+RECUR[it.recur].slice(1)])}
+  else if(it.kind==='ongoing'){const s=at(it.start,it.time),e=valid(it.date)?pd(it.date):null;
+    if(!it.done){if(s>now){const c=cd(s,vt(it.time));put(c);r.unit=(c.unit?c.unit+' ':'')+'bis zum Start'}
+      else if(!e){const d=-days(s);r.big=d;r.unit=`${tag(d)} dabei`}
+      else if(sod(e)>=t){const c=cd(e,false);put(c);if(c.big!=='Heute')r.unit+=' noch';else r.unit='letzter Tag';r.p=pct(s,e)}
+      else{r.big='✓';r.unit='beendet'}}
+    r.spec=[['Beginn',fmt(s)+(vt(it.time)?', '+it.time:'')],['Ende',e?fmt(e):'offen']];
+    if(e)r.spec.push(['Dauer',`${Math.round((e-sod(s))/DAY)+1} Tage`]);if(r.p!==null)r.spec.push(['Geschafft',`${Math.round(r.p)} %`])}
+  else{const e=at(it.date,it.time);
+    if(!it.done){const c=cd(e,vt(it.time));put(c);if(c.d<0&&!vt(it.time))r.unit=`${tag(-c.d)} überfällig`;if(c.d>13)r.unit+=`<br>ca. ${Math.round(c.d/7)} Wochen`}
+    r.spec=[['Ziel',fmt(e)+(vt(it.time)?', '+it.time+' Uhr':'')]];
+    if(valid(it.start)){r.spec.push(['Start',fS(pd(it.start))]);if(!it.done){r.p=pct(pd(it.start),e);r.spec.push(['Zeit vergangen',`${Math.round(r.p)} %`])}}}
+  return r;
+}
+function renderCards(){
+  const list=visible(),el=$('cards');
+  if(!list.length){el.innerHTML=`<div class="empty"><p style="margin:0 0 12px">Hier ist noch nichts.</p><button class="btn solid" data-new>+ Erste Etappe anlegen</button></div>`;return}
+  el.innerHTML=list.map(it=>{const r=cardInfo(it),c=col(it);
+    const badge=it.kind==='recurring'?`Wiederkehrend · ${RECUR[it.recur]}`:KIND[it.kind];
+    const subs=[...it.subs].sort((a,b)=>at(a.date,a.time)-at(b.date,b.time));
+    return `<article class="card${it.done?' done':''}" style="--c:${c}">
+      <span class="chip">${esc((CATS[it.cat]||CATS.privat)[0])}<em>${badge}</em></span>
+      <h3>${esc(it.title)}</h3>
+      <div class="big nums"><b class="narrow">${r.big}</b><span>${r.unit}</span></div>
+      ${r.p!==null?`<div class="prog"><i style="width:${r.p}%"></i></div>`:''}
+      <dl class="spec nums">${r.spec.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+      ${it.note?`<p class="note">${esc(it.note)}</p>`:''}
+      ${subs.length?`<details class="subs"><summary>Kleine Milestones (${subs.length})</summary><ol>${subs.map(s=>{const d=at(s.date,s.time);return `<li><b>${esc(s.title)}</b><small>${fS(d)}${vt(s.time)?', '+s.time+' Uhr':''} · ${cd(d,vt(s.time)).ph}${s.note?' · '+esc(s.note):''}</small></li>`}).join('')}</ol></details>`:''}
+      <div class="row"><label class="chk" style="font-size:14px"><input type="checkbox" data-done="${esc(it.id)}"${it.done?' checked':''}> Erledigt</label><span class="sp"></span><button class="btn" data-edit="${esc(it.id)}">Bearbeiten</button></div>
+    </article>`}).join('');
+}
+
+function renderControls(){
+  $('zoom').innerHTML=PRESETS.map(([l,m])=>`<button data-m="${m}">${l}</button>`).join('');
+  $('cat').innerHTML=`<option value="all">Alle Kategorien</option>`+Object.entries(CATS).map(([k,v])=>`<option value="${k}"${k===cat?' selected':''}>${v[0]}</option>`).join('');
+  $('legend').innerHTML=Object.entries(CATS).filter(([k])=>items.some(i=>i.cat===k&&!i.color)).map(([k,v])=>`<span><i style="background:var(${v[1]})"></i>${v[0]}</span>`).join('');
+  $('sampleNote').hidden=!isSample;
+  $('json').value=JSON.stringify(items.map(({id,...r})=>({...r,subs:r.subs.map(({id,...s})=>s)})),null,2);
+}
+function render(){renderHero();renderControls();drawTL();renderCards();tick()}
+
+/* ---------- Form ---------- */
+function setKind(k){fKind=k;document.querySelectorAll('.kinds button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+  $('wS').hidden=k==='recurring';$('wR').hidden=k!=='recurring';$('wW').hidden=k!=='recurring';
+  $('lS').textContent=k==='ongoing'?'Beginn':'Start (optional)';
+  $('lD').textContent=k==='ongoing'?'Ende (leer = läuft offen)':k==='recurring'?'Erstes Datum (Ursprung)':'Ziel / Deadline';
+  $('lH').textContent=k==='ongoing'?'Uhrzeit Beginn (optional)':'Uhrzeit (optional)'}
+function renderSw(){
+  const cur=fColor;
+  $('sw').innerHTML=`<button type="button" class="auto" data-c="" aria-pressed="${!cur}">Kategorie</button>`+PAL.map(p=>`<button type="button" data-c="${p}" style="background:${p}" aria-label="Farbe ${p}" aria-pressed="${cur===p}"></button>`).join('')+
+    `<input type="color" id="cPick" value="${hex(cur)?cur:'#ff4f12'}" aria-label="Eigene Farbe">`;
+}
+$('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fColor=b.dataset.c;renderSw()});
+$('sw').addEventListener('input',e=>{if(e.target.id==='cPick'){fColor=e.target.value;$('sw').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'))}});
+function subRow(s={}){const d=document.createElement('div');d.className='subed';
+  d.innerHTML=`<div class="r"><input type="date" class="sd" value="${esc(s.date||iso(today()))}" aria-label="Datum"><input type="time" class="st" value="${esc(s.time||'')}" aria-label="Uhrzeit"><button type="button" class="x" aria-label="Entfernen">×</button></div>
+    <input class="sn" maxlength="80" placeholder="Was ist passiert / passiert?" value="${esc(s.title||'')}">
+    <input class="so" maxlength="160" placeholder="Wetter, Ort, Details (optional)" value="${esc(s.note||'')}">`;
+  d.querySelector('.x').onclick=()=>d.remove();$('subs').appendChild(d)}
+$('addSub').onclick=()=>{subRow();$('subs').lastElementChild.querySelector('.sn').focus()};
+function openForm(it){
+  editId=it?it.id:null;$('ftitle').textContent=it?'Etappe bearbeiten':'Neue Etappe';
+  $('fT').value=it?.title||'';$('fS').value=it?it.start:iso(today());$('fD').value=it?it.date:add(30);$('fH').value=it?.time||'';
+  $('fR').value=it?.recur||'yearly';$('fW').value=it?.noun||'';
+  $('fC').innerHTML=Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('fC').value=it?.cat||'privat';
+  fColor=it?.color||'';renderSw();
+  $('fN').value=it?.note||'';$('subs').innerHTML='';(it?.subs||[]).forEach(subRow);
+  $('del').hidden=!it;$('ferr').hidden=true;setKind(it?.kind||'once');$('ov').hidden=false;setTimeout(()=>$('fT').focus(),30);
+}
+const closeForm=()=>{$('ov').hidden=true};
+function toast(msg,undo){$('tmsg').textContent=msg;$('undo').hidden=!undo;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,6000)}
+document.querySelectorAll('.kinds button').forEach(b=>b.onclick=()=>setKind(b.dataset.k));
+$('add').onclick=()=>openForm();$('cancel').onclick=closeForm;
+$('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeForm()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeForm()});
+$('form').addEventListener('submit',e=>{e.preventDefault();
+  const subs=[...$('subs').querySelectorAll('.subed')].map(d=>({date:d.querySelector('.sd').value,time:d.querySelector('.st').value,title:d.querySelector('.sn').value.trim(),note:d.querySelector('.so').value.trim()}));
+  const r=norm({title:$('fT').value.trim(),kind:fKind,recur:$('fR').value,noun:$('fW').value.trim(),start:fKind==='recurring'?'':$('fS').value,date:$('fD').value,time:$('fH').value,cat:$('fC').value,color:fColor,note:$('fN').value.trim(),subs});
+  const err=m=>{$('ferr').textContent=m;$('ferr').hidden=false};
+  if(!r.title)return err('Bitte gib einen Titel ein.');
+  if(r.kind==='ongoing'&&!r.start)return err('Ein Dauer-Event braucht einen Beginn.');
+  if(r.kind!=='ongoing'&&!r.date)return err('Bitte wähle ein Datum.');
+  if(r.kind!=='recurring'&&r.start&&r.date&&pd(r.start)>pd(r.date))return err('Der Start liegt nach dem Ziel bzw. Ende.');
+  if(subs.some(s=>s.title&&!valid(s.date)))return err('Jeder kleine Milestone braucht ein Datum.');
+  if(editId){const i=items.find(x=>x.id===editId);Object.assign(i,{...r,id:i.id,done:i.done})}else items.push(r);
+  closeForm();persist();render();
+});
+$('del').onclick=()=>{const i=items.findIndex(x=>x.id===editId);if(i<0)return;lastDel={it:items[i],i};items.splice(i,1);closeForm();persist();render();toast('Etappe gelöscht.',true)};
+$('undo').onclick=()=>{if(!lastDel)return;items.splice(lastDel.i,0,lastDel.it);lastDel=null;$('toast').hidden=true;persist();render()};
+$('cards').addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b)openForm(items.find(x=>x.id===b.dataset.edit));if(e.target.closest('[data-new]'))openForm()});
+$('cards').addEventListener('change',e=>{const id=e.target.dataset.done;if(!id)return;items.find(x=>x.id===id).done=e.target.checked;persist();render()});
+$('zoom').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;const[a,c]=presetView(m);animateTo(a,c);try{localStorage.setItem('et-zoom',m)}catch(x){}});
+$('prev').onclick=()=>{const s=ve-vs;animateTo(vs-s*.5,ve-s*.5)};
+$('nextB').onclick=()=>{const s=ve-vs;animateTo(vs+s*.5,ve+s*.5)};
+$('goToday').onclick=goToday;
+$('cat').onchange=e=>{cat=e.target.value;render()};
+$('showDone').onchange=e=>{showDone=e.target.checked;render()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('json').value);$('jmsg').textContent='Kopiert.'}catch(e){$('json').select();$('jmsg').textContent='Markiert – jetzt mit Strg/Cmd+C kopieren.'}};
+$('imp').onclick=()=>{try{const v=JSON.parse($('json').value);if(!Array.isArray(v))throw 0;
+  const clean=v.map(x=>norm({...x,id:''})).filter(x=>x.title&&ok(x));items=clean;persist();render();$('jmsg').textContent=`${clean.length} Etappen importiert.`}
+  catch(e){$('jmsg').textContent='Das ist kein gültiges Etappen-JSON.'}};
+
+const ro=new ResizeObserver(()=>queue());ro.observe($('fig'));
+setInterval(tick,1000);
+setInterval(()=>{renderHero();drawTL();renderCards()},60000);
+
+const local=loadLocal();
+if(local){items=local}else{items=SAMPLE.map(norm);isSample=true}
+let z=6;try{const s=localStorage.getItem('et-zoom');if(s!==null)z=+s}catch(e){}
+[vs,ve]=presetView(z);
+setStatus('Nur in diesem Browser gespeichert.');
+render();
+
+/* ---------- Storage: Claude artifact ---------- */
+if(IS_ART)(async()=>{
+  try{
+    const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;
+    const id=await user.id();if(!id)return;
+    docRef=db.collection('data/users/'+id).doc('etappen');
+    const timer=setTimeout(()=>setStatus('Konto-Speicher antwortet nicht – lokal gespeichert.'),10000);
+    const snap=await docRef.get();clearTimeout(timer);
+    const v=!snap?null:typeof snap.data==='function'?snap.data():(snap.data&&typeof snap.data==='object'?snap.data:snap);
+    if(v&&Array.isArray(v.items)){items=v.items.map(norm);isSample=false;try{localStorage.setItem('et-items',JSON.stringify(items))}catch(e){}}
+    else if(local){await docRef.set({items,updated:Date.now()})}
+    setStatus('Gespeichert in deinem Claude-Konto – überall abrufbar.');render();
+  }catch(e){setStatus('Nur in diesem Browser gespeichert.')}
+})();
+
+/* ---------- Storage: GitHub (PWA auf GitHub Pages) ----------
+   Die Etappen liegen als milestones.json in einem privaten Repo. Die App liest/schreibt per Contents-API,
+   das Scriptable-Widget liest dieselbe Datei. Token: Fine-grained PAT, nur dieses Repo, Contents read/write. */
+if(!IS_ART&&location.protocol.startsWith('http')){
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  $('syncBox').hidden=false;
+  const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,String(v))}catch(e){}return''};
+  const FILE='milestones.json';
+  const cfg=()=>({repo:LS('et-gh-repo'),tok:LS('et-token')});
+  const b64e=s=>{const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)};
+  const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g,'')),c=>c.charCodeAt(0)));
+  const state=(t,short)=>{setStatus(t);$('syncState').textContent=short?'· '+short:''};
+  const gh=(m,body)=>{const{repo,tok}=cfg();
+    return fetch(`https://api.github.com/repos/${repo}/contents/${FILE}`,{method:m,cache:'no-store',
+      headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},
+      body:body?JSON.stringify(body):undefined})};
+  const err=r=>r.status===401?['Token ungültig oder abgelaufen – bitte unten prüfen.','Token prüfen']
+    :r.status===403?['Token darf dieses Repo nicht lesen/schreiben (Contents: Read and write nötig).','kein Zugriff']
+    :r.status===404?['Repo nicht gefunden – Name prüfen oder dem Token Zugriff auf dieses Repo geben.','Repo?']
+    :[`GitHub antwortet mit Fehler ${r.status}.`,'Fehler'];
+  let sha=LS('et-sha')||null,busy=null,again=false;
+  const take=v=>{items=v.items.map(norm);isSample=false;LS('et-items',JSON.stringify(items));LS('et-dirty',null);LS('et-synced',v.updated||0);render()};
+  sync={
+    async pull(){
+      const{repo,tok}=cfg();
+      if(!repo||!tok){state('Lokal gespeichert. Für Sync auf allen Geräten unten „Sync über GitHub“ einrichten.','nicht verbunden');return}
+      if(!navigator.onLine){state('Offline – Änderungen werden lokal gehalten.','offline');return}
+      try{
+        const r=await gh('GET');
+        if(r.status===404){sha=null;LS('et-sha',null);
+          if(isSample){state('Verbunden – im Repo liegen noch keine Etappen. Leg deine erste an.','verbunden');return}
+          return this.push()}
+        if(!r.ok){const[a,b]=err(r);state(a,b);return}
+        const j=await r.json();sha=j.sha;LS('et-sha',sha);
+        let v={};try{v=JSON.parse(b64d(j.content))}catch(e){}
+        if(!Array.isArray(v.items))return this.push();
+        const dirty=LS('et-dirty')==='1',synced=+LS('et-synced')||0;
+        if(dirty&&!isSample&&(v.updated||0)<=synced)return this.push(); // nur hier geändert → hochladen
+        if(dirty&&!isSample){LS('et-backup',JSON.stringify(items))} // echter Konflikt: Stand des anderen Geräts gewinnt, lokale Kopie bleibt
+        take(v);
+        if(Date.now()-(v.updated||0)>7*DAY&&items.length)return this.push(); // Widget-Feed auffrischen
+        state('Synchronisiert mit GitHub – App und Widget sind auf demselben Stand.','synchron');
+      }catch(e){state('Keine Verbindung zu GitHub – Änderungen werden lokal gehalten.','offline')}
+    },
+    push(){
+      if(busy){again=true;return busy}
+      busy=(async()=>{
+        const{repo,tok}=cfg();if(!repo||!tok)return;
+        const updated=Date.now();
+        const content=b64e(JSON.stringify({app:'positive-milestones',v:1,updated,items,feed:feed()},null,1));
+        const put=()=>gh('PUT',{message:'Milestones · '+new Date(updated).toLocaleString('de-DE'),content,...(sha?{sha}:{})});
+        try{
+          let r=await put();
+          if(r.status===409||r.status===422){ // sha veraltet (anderes Gerät war schneller) → aktuellen sha holen, letzter Schreiber gewinnt
+            const g=await gh('GET');sha=g.ok?(await g.json()).sha:null;r=await put()}
+          if(!r.ok){const[a,b]=err(r);state(a,b);return}
+          const j=await r.json();sha=j.content.sha;LS('et-sha',sha);LS('et-synced',updated);LS('et-dirty',null);
+          state('Synchronisiert mit GitHub · '+hm(new Date())+' Uhr','synchron');
+        }catch(e){state('Keine Verbindung zu GitHub – Änderungen werden lokal gehalten.','offline')}
+      })().finally(()=>{busy=null;if(again){again=false;sync.push()}});
+      return busy;
+    }
+  };
+  $('repo').value=LS('et-gh-repo');$('tok').value=LS('et-token');
+  $('tokSave').onclick=()=>{
+    const repo=$('repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/+$/,'');
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){state('Bitte das Repo als „besitzer/name“ angeben.','Repo?');return}
+    LS('et-gh-repo',repo);LS('et-token',$('tok').value.trim());sha=null;LS('et-sha',null);LS('et-synced',0);$('repo').value=repo;sync.pull()};
+  $('syncNow').onclick=()=>sync.pull();
+  $('tokDel').onclick=()=>{LS('et-token',null);LS('et-sha',null);$('tok').value='';sha=null;state('Getrennt – nur noch lokal gespeichert.','nicht verbunden')};
+  sync.pull();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync.pull()});
+  addEventListener('online',()=>sync.pull());
+}
+}
+</script>
+</body>
+</html>
