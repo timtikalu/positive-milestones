@@ -50,7 +50,7 @@ cd ~/Claude-Code/Positive\ milestones && python3 -m http.server 5190
 
 ## Widget
 **https://timtikalu.github.io/positive-milestones/widget/** auf dem iPhone oder iPad öffnen, „Skript kopieren“ tippen und der Anleitung folgen.
-Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile). Mittel und groß im Countdown-Layout: nächste Etappe groß links, die folgenden rechts. Parameter: Kategorie → nur diese Etappen, Titel-Stichwort → diese Etappe groß links.
+Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile). Mittel und groß im Countdown-Layout: nächste Etappe groß links, die folgenden rechts. Parameter: Kategorie → nur diese Etappen, Titel-Stichwort → diese Etappe groß links. `einzeln` bzw. `einzeln: Luisa` → eine Etappe mit Details (Notiz, Fortschritt, Eckdaten, kleine Milestones) über die ganze Kachel.
 **Mac:** Ab macOS 14 lassen sich iPhone-Widgets direkt auf den Schreibtisch legen (Rechtsklick → Widgets bearbeiten → „Von iPhone“).
 
 ## Umzug aus dem Claude-Artefakt

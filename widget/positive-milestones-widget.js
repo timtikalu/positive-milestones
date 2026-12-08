@@ -2,11 +2,12 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-gray; icon-glyph: flag-checkered;
 
-// Positive milestones – Countdown-Widget (v2.1.3) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
+// Positive milestones – Countdown-Widget (v2.2) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
 // Liest milestones.json aus deinem privaten GitHub-Repo – dieselbe Datei, die die PWA schreibt.
 // Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile).
 // Parameter (optional, beim Widget eintragen): eine Kategorie („Familie“) zeigt nur diese Etappen,
-// ein Stück eines Titels („Luisa“) heftet diese Etappe groß nach links.
+// ein Stück eines Titels („Luisa“) heftet diese Etappe groß nach links,
+// „einzeln“ bzw. „einzeln: Luisa“ zeigt eine einzige Etappe mit Details über die ganze Kachel.
 //
 // Zugangsdaten (Repo + Token) liegen in der Scriptable-Keychain, nicht im Skript.
 // Beim ersten Start in der Scriptable-App wirst du danach gefragt.
@@ -71,16 +72,17 @@ async function load() {
 
 function prepare(data) {
   const now = Date.now(), d0 = sod(now).getTime();
-  const q = (args.widgetParameter || '').trim().toLowerCase();
+  const raw = (args.widgetParameter || '').trim(), sm = raw.match(/^(einzeln|detail|details)\b\s*:?\s*(.*)$/i);
+  const q = (sm ? sm[2] : raw).trim().toLowerCase();
   let next = (data.feed || []).filter(e => e.t >= (e.allDay ? d0 : now - 60e3));
-  if (q) {
+  if (q && !sm) {
     // Parameter = Kategorie → nur diese Etappen; sonst = Titel → diese Etappe groß links, Rest wie gewohnt
     if (next.some(e => (e.cat || '').toLowerCase() === q)) next = next.filter(e => (e.cat || '').toLowerCase() === q);
     else { const i = next.findIndex(e => `${e.title} ${e.label || ''}`.toLowerCase().includes(q)); if (i > 0) next.unshift(next.splice(i, 1)[0]); }
   }
   // Liste: jede Etappe nur einmal (nächster Termin); Messband bekommt alle Termine
   const seen = new Set(), uniq = next.filter(e => { const k = e.title + '|' + (e.color || ''); if (seen.has(k)) return false; seen.add(k); return true; });
-  return { next: uniq, all: next, updated: data.updated || 0, q };
+  return { next: uniq, all: next, items: data.items || [], updated: data.updated || 0, q, single: sm ? { q } : null };
 }
 
 // ---------- Countdown ----------
@@ -200,6 +202,217 @@ function ruler(list, width) {
   return dc.getImage();
 }
 
+// ---------- Einzel-Ansicht: eine Etappe mit Details ----------
+// Parameter „einzeln“ (nächste Etappe) oder „einzeln: Luisa“ (Etappe, deren Titel das enthält).
+const CAT = { privat: ['Privat', '#0a0a0a'], familie: ['Familie', '#ff4f12'], gesundheit: ['Gesundheit & Sport', '#00a37a'], projekt: ['Projekt', '#2847ff'], lernen: ['Lernen', '#8d5cf6'], job: ['Job', '#9a9a92'] };
+const RHYTHM = { weekly: 'Wöchentlich', monthly: 'Monatlich', yearly: 'Jährlich' };
+const KIND = { once: 'Einmalig', ongoing: 'Dauer-Event', recurring: 'Wiederkehrend' };
+const isD = s => /^\d{4}-\d{2}-\d{2}$/.test(s || ''), isT = s => /^\d{2}:\d{2}$/.test(s || '');
+const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const at = (s, t) => { const d = pd(s); if (isT(t)) { const [h, m] = t.split(':').map(Number); d.setHours(h, m); } return d; };
+const dayDiff = (a, b) => Math.round((sod(b) - sod(a)) / DAY);
+function fmtD(d, f = 'd. MMM yyyy') { const df = new DateFormatter(); df.locale = 'de_DE'; df.dateFormat = f; return df.string(d); }
+function age(a, b) {
+  let y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth();
+  if (b.getDate() < a.getDate()) m--; if (m < 0) { y--; m += 12; }
+  return [[y, 'Jahr', 'Jahre'], [m, 'Monat', 'Monate']].filter(x => x[0] > 0).map(([n, s, p]) => `${n} ${n === 1 ? s : p}`).join(', ') || 'unter 1 Monat';
+}
+function mix(hex, t) { // Etappenfarbe auf Schwarz, t = Anteil der Farbe (wie color-mix in der App)
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), b = [10, 10, 10];
+  return new Color('#' + c.map((v, i) => Math.round(v * t + b[i] * (1 - t)).toString(16).padStart(2, '0')).join(''));
+}
+
+function pickItem(data, q) {
+  const items = (data.items || []).filter(i => !i.done);
+  const byTitle = s => items.find(i => (i.title || '').toLowerCase() === s.toLowerCase());
+  if (q) { const hit = items.find(i => (i.title || '').toLowerCase().includes(q)); if (hit) return hit; }
+  for (const e of data.all || []) { const it = byTitle(e.title); if (it) return it; } // sonst: nächste Etappe
+  return null;
+}
+
+// Alles, was die Einzel-Ansicht zeigt – gerechnet wie die Karten in der App
+function details(it, data) {
+  const now = new Date(), cat = CAT[it.cat] || CAT.privat;
+  const hex = /^#[0-9a-f]{6}$/i.test(it.color || '') ? it.color : cat[1];
+  const r = { title: it.title, note: it.note || '', cat: cat[0], kind: KIND[it.kind] || '', hex, col: colorOf({ color: hex }),
+    big: '', unit: '', sub: '', when: '', p: null, pl: ['', ''], spec: [], subs: [], e: null };
+  const put = (t, allDay, sub) => { const e = { t: +t, allDay }; const c = countdown(e); r.e = e; r.big = c.big; r.unit = c.unit; r.sub = sub || ''; r.when = dateText(e); };
+  const pct = (a, b) => b - a > 0 ? Math.min(1, Math.max(0, (now - a) / (b - a))) : 1;
+
+  if (it.kind === 'recurring' && isD(it.date)) {
+    const b = at(it.date, it.time), n = (data.all || []).find(e => e.title === it.title);
+    if (n) {
+      put(n.t, n.allDay, n.label ? 'bis ' + n.label : '');
+      const prev = new Date(n.t);
+      if (it.recur === 'weekly') prev.setDate(prev.getDate() - 7); else if (it.recur === 'monthly') prev.setMonth(prev.getMonth() - 1); else prev.setFullYear(prev.getFullYear() - 1);
+      const from = prev < b ? b : prev; r.p = pct(from, new Date(n.t)); r.pl = [fmtD(from, 'd. MMM'), n.label || fmtD(new Date(n.t), 'd. MMM')];
+      r.spec.push(['Nächstes Mal', fmtD(new Date(n.t), 'EEE, d. MMM yyyy')]);
+    }
+    if (b < now && it.recur === 'yearly') r.spec.push(['Vergangen', age(b, now)]);
+    r.spec.push(['Ursprung', fmtD(b)], ['Rhythmus', RHYTHM[it.recur] || '']);
+  } else if (it.kind === 'ongoing' && isD(it.start)) {
+    const s = at(it.start, it.time), end = isD(it.date) ? pd(it.date) : null;
+    if (s > now) put(s, !isT(it.time), 'bis zum Start');
+    else if (!end) { const d = dayDiff(s, now); r.big = String(d); r.unit = d === 1 ? 'Tag' : 'Tage'; r.sub = 'dabei'; r.when = 'seit ' + fmtD(s); }
+    else if (sod(end) >= sod(now)) { put(end, true, 'noch'); r.p = pct(s, end); r.pl = [fmtD(s, 'd. MMM'), fmtD(end, 'd. MMM')]; }
+    else { r.big = '✓'; r.unit = 'beendet'; r.when = fmtD(end); }
+    r.spec.push(['Beginn', fmtD(s)], ['Ende', end ? fmtD(end) : 'offen']);
+    if (end) r.spec.push(['Dauer', `${dayDiff(s, end) + 1} Tage`]);
+    if (r.p !== null) r.spec.push(['Geschafft', `${Math.round(r.p * 100)} %`]);
+  } else if (isD(it.date)) {
+    const t = at(it.date, it.time);
+    put(t, !isT(it.time), '');
+    const d = dayDiff(now, t);
+    if (d > 13) r.sub = `≈ ${Math.round(d / 7)} Wochen`;
+    r.spec.push(['Ziel', fmtD(t, 'EEE, d. MMM yyyy') + (isT(it.time) ? ', ' + it.time : '')]);
+    if (isD(it.start)) { const s = pd(it.start); r.p = pct(s, t); r.pl = [fmtD(s, 'd. MMM'), fmtD(t, 'd. MMM')]; r.spec.push(['Start', fmtD(s)], ['Zeit vergangen', `${Math.round(r.p * 100)} %`]); }
+  }
+  // kleine Milestones: die zwei letzten und die zwei nächsten
+  const subs = (it.subs || []).filter(s => isD(s.date) && s.title).map(s => ({ d: at(s.date, s.time), title: s.title, note: s.note || '' })).sort((a, b) => a.d - b.d);
+  const past = subs.filter(s => s.d < now), fut = subs.filter(s => s.d >= now);
+  r.subs = [...past.slice(-2).map(s => ({ ...s, past: true })), ...fut.slice(0, 2)];
+  return r;
+}
+
+function bar(r, width, h = 6, mono = false) {
+  const dc = new DrawContext(); dc.size = new Size(width, h); dc.opaque = false; dc.respectScreenScale = true;
+  const track = new Path(); track.addRoundedRect(new Rect(0, 0, width, h), h / 2, h / 2);
+  dc.addPath(track); dc.setFillColor(mono ? new Color('#ffffff', 0.3) : mix(r.hex, 0.3)); dc.fillPath();
+  const fw = Math.max(h, width * (r.p || 0)), fill = new Path(); fill.addRoundedRect(new Rect(0, 0, fw, h), h / 2, h / 2);
+  dc.addPath(fill); dc.setFillColor(mono ? Color.white() : r.col); dc.fillPath();
+  return dc.getImage();
+}
+function ring(r, size = 60) { // Fortschrittsring für den runden Sperrbildschirm
+  const dc = new DrawContext(); dc.size = new Size(size, size); dc.opaque = false; dc.respectScreenScale = true;
+  const c = size / 2, rad = size / 2 - 4, arc = (from, to, color) => {
+    const p = new Path(), steps = Math.max(2, Math.ceil((to - from) * 90));
+    for (let i = 0; i <= steps; i++) { const a = -Math.PI / 2 + 2 * Math.PI * (from + (to - from) * i / steps); const pt = new Point(c + rad * Math.cos(a), c + rad * Math.sin(a)); i ? p.addLine(pt) : p.move(pt); }
+    dc.addPath(p); dc.setStrokeColor(color); dc.setLineWidth(5); dc.strokePath();
+  };
+  arc(0, 1, new Color('#ffffff', 0.25)); if (r.p > 0) arc(0, r.p, Color.white());
+  return dc.getImage();
+}
+
+function specRows(p, spec, n) {
+  spec.slice(0, n).forEach((x, i) => {
+    if (i) { p.addSpacer(4); hline(p); p.addSpacer(4); }
+    const row = p.addStack(); row.centerAlignContent();
+    txt(row, x[0], Font.systemFont(11), C.mute); row.addSpacer(8);
+    const v = txt(row, x[1], Font.semiboldSystemFont(11), C.ink); v.minimumScaleFactor = 0.75;
+  });
+}
+function bigBlock(p, r, size) {
+  const b = txt(p, r.big || '–', NUM(r.unit ? size : size * 0.62), r.col); b.minimumScaleFactor = 0.4;
+  const u = p.addStack(); u.layoutVertically();
+  txt(u, [r.unit, r.sub].filter(Boolean).join(' ') || ' ', Font.semiboldSystemFont(12), C.ink).minimumScaleFactor = 0.8;
+  txt(u, r.when, Font.systemFont(11), C.mute).minimumScaleFactor = 0.8;
+}
+function head(p, r, iconSize = 16) {
+  const h = p.addStack(); h.centerAlignContent();
+  const dot = h.addText('●'); dot.font = Font.systemFont(7); dot.textColor = r.col;
+  h.addSpacer(4);
+  txt(h, `${r.cat} · ${r.kind}`.toUpperCase(), Font.heavySystemFont(9), C.mute);
+  h.addSpacer();
+  const img = h.addImage(SFSymbol.named(ICON[r.cat.toLowerCase()] || 'flag.checkered').image); img.imageSize = new Size(iconSize, iconSize); img.tintColor = r.col;
+}
+function progress(p, r, width) {
+  if (r.p === null) return false;
+  const img = p.addImage(bar(r, width)); img.imageSize = new Size(width, 6);
+  p.addSpacer(3);
+  const l = p.addStack();
+  txt(l, r.pl[0], Font.mediumSystemFont(9), C.mute); l.addSpacer();
+  txt(l, `${Math.round(r.p * 100)} %`, Font.heavySystemFont(9), r.col); l.addSpacer();
+  txt(l, r.pl[1], Font.mediumSystemFont(9), C.mute);
+  return true;
+}
+
+function single(w, fam, data) {
+  const it = pickItem(data, data.single.q);
+  const lock = fam.startsWith('accessory');
+  if (!it) {
+    const msg = data.error === 'setup' ? 'Einmal in Scriptable öffnen und Zugang eintragen' : data.error ? 'Keine Verbindung: ' + data.error : data.single.q ? `Keine Etappe zu „${data.single.q}“` : 'Noch nichts geplant';
+    txt(w, msg, Font.semiboldSystemFont(13), lock ? Color.white() : C.ink, 3);
+    if (!lock) w.backgroundColor = C.bg;
+    return w;
+  }
+  const r = details(it, data);
+  w.refreshAfterDate = nextRefresh(r.e ? [r.e] : []);
+
+  // ---------- Sperrbildschirm ----------
+  if (fam === 'accessoryInline') { w.addText(`${r.title} · ${r.unit ? r.big + ' ' + r.unit : r.big}`); return w; }
+  if (fam === 'accessoryCircular') {
+    w.addAccessoryWidgetBackground = r.p === null;
+    if (r.p !== null) w.backgroundImage = ring(r);
+    const s = w.addStack(); s.layoutVertically();
+    const a = s.addStack(); a.addSpacer(); const b = a.addText(r.big); b.font = NUM(r.big.length > 3 ? 14 : 22); b.minimumScaleFactor = 0.5; a.addSpacer();
+    const u = s.addStack(); u.addSpacer(); const t = u.addText(unitOf({ unit: r.unit }) || ' '); t.font = Font.mediumSystemFont(9); u.addSpacer();
+    return w;
+  }
+  if (fam === 'accessoryRectangular') {
+    txt(w, r.title, Font.boldSystemFont(13), Color.white());
+    const row = w.addStack(); row.bottomAlignContent();
+    const b = txt(row, r.big, NUM(r.unit ? 26 : 18), Color.white()); b.minimumScaleFactor = 0.6;
+    row.addSpacer(4); txt(row, [r.unit, r.sub].filter(Boolean).join(' '), Font.mediumSystemFont(11), Color.white());
+    if (r.p !== null) { w.addSpacer(3); const img = w.addImage(bar(r, 150, 5, true)); img.imageSize = new Size(150, 5); }
+    else txt(w, r.when, Font.systemFont(11), Color.white());
+    return w;
+  }
+
+  // ---------- Home-Bildschirm: Hintergrund in der Etappenfarbe getönt, wie die Karten in der App ----------
+  const g = new LinearGradient(); g.colors = [mix(r.hex === '#0a0a0a' ? '#f2f2ef' : r.hex, 0.2), mix(r.hex === '#0a0a0a' ? '#f2f2ef' : r.hex, 0.05)]; g.locations = [0, 1]; w.backgroundGradient = g;
+  w.setPadding(14, 15, 14, 15);
+  if (data.stale) { txt(w, 'offline · letzter Stand', Font.mediumSystemFont(9), C.mute); w.addSpacer(2); }
+
+  if (fam === 'small') {
+    head(w, r, 13); w.addSpacer(4);
+    txt(w, r.title, Font.boldSystemFont(14), C.ink, 2).minimumScaleFactor = 0.8;
+    w.addSpacer();
+    bigBlock(w, r, 50);
+    if (r.p !== null) { w.addSpacer(5); const img = w.addImage(bar(r, 128, 5)); img.imageSize = new Size(128, 5); }
+    return w;
+  }
+
+  if (fam === 'medium') {
+    head(w, r); w.addSpacer(3);
+    txt(w, r.title, Font.boldSystemFont(17), C.ink, 1).minimumScaleFactor = 0.75;
+    if (r.note) txt(w, r.note, Font.systemFont(12), C.mute, r.p === null ? 2 : 1);
+    w.addSpacer();
+    const mid = w.addStack(); mid.bottomAlignContent();
+    const left = mid.addStack(); left.layoutVertically(); bigBlock(left, r, 54);
+    mid.addSpacer(14);
+    const right = mid.addStack(); right.layoutVertically(); right.size = new Size(150, 0);
+    specRows(right, r.spec.filter(x => !/Geschafft|vergangen$/.test(x[0])), 2);
+    if (r.p !== null) { w.addSpacer(8); progress(w, r, 300); }
+    return w;
+  }
+
+  // groß
+  head(w, r, 18); w.addSpacer(5);
+  txt(w, r.title, Font.boldSystemFont(21), C.ink, 2).minimumScaleFactor = 0.8;
+  if (r.note) { w.addSpacer(2); txt(w, r.note, Font.systemFont(13), C.mute, 2); }
+  w.addSpacer();
+  const mid = w.addStack(); mid.bottomAlignContent();
+  const left = mid.addStack(); left.layoutVertically(); left.size = new Size(130, 0); bigBlock(left, r, 76);
+  mid.addSpacer(10); vline(mid); mid.addSpacer(10);
+  const right = mid.addStack(); right.layoutVertically();
+  specRows(right, r.spec.filter(x => !/Geschafft|vergangen$/.test(x[0])), r.subs.length ? 3 : 4);
+  if (r.p !== null) { w.addSpacer(12); progress(w, r, 310); }
+  if (r.subs.length) {
+    w.addSpacer(12); hline(w); w.addSpacer(8);
+    txt(w, 'KLEINE MILESTONES', Font.heavySystemFont(9), C.mute); w.addSpacer(4);
+    for (const s of r.subs.slice(0, 3)) {
+      const row = w.addStack(); row.centerAlignContent();
+      const d = row.addText(s.past ? '●' : '○'); d.font = Font.systemFont(9); d.textColor = r.col;
+      row.addSpacer(6);
+      txt(row, s.title, Font.semiboldSystemFont(12), C.ink).minimumScaleFactor = 0.85;
+      row.addSpacer(6);
+      txt(row, fmtD(s.d, 'd. MMM yy'), Font.systemFont(11), C.mute);
+      w.addSpacer(3);
+    }
+  }
+  return w;
+}
+
 // ---------- Widget ----------
 async function build(fam) {
   const data = await load();
@@ -207,6 +420,7 @@ async function build(fam) {
   const w = new ListWidget();
   w.refreshAfterDate = nextRefresh(list);
   w.url = APP_URL;
+  if (data.single) return single(w, fam, data);
 
   const empty = data.error === 'setup' ? 'Einmal in Scriptable öffnen und Zugang eintragen'
     : data.error ? 'Keine Verbindung: ' + data.error
