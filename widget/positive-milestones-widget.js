@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-gray; icon-glyph: flag-checkered;
 
-// Positive milestones – Countdown-Widget (v2.2) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
+// Positive milestones – Countdown-Widget (v2.2.1) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
 // Liest milestones.json aus deinem privaten GitHub-Repo – dieselbe Datei, die die PWA schreibt.
 // Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile).
 // Parameter (optional, beim Widget eintragen): eine Kategorie („Familie“) zeigt nur diese Etappen,
@@ -274,6 +274,7 @@ function details(it, data) {
   return r;
 }
 
+// Balken als breites, flaches Bild: ohne imageSize füllt es die verfügbare Breite, die Höhe folgt dem Seitenverhältnis
 function bar(r, width, h = 6, mono = false) {
   const dc = new DrawContext(); dc.size = new Size(width, h); dc.opaque = false; dc.respectScreenScale = true;
   const track = new Path(); track.addRoundedRect(new Rect(0, 0, width, h), h / 2, h / 2);
@@ -293,12 +294,13 @@ function ring(r, size = 60) { // Fortschrittsring für den runden Sperrbildschir
   return dc.getImage();
 }
 
+const DUP = /^(Nächstes Mal|Ziel|Geschafft|Zeit vergangen)$/; // steht schon links bzw. am Balken
 function specRows(p, spec, n) {
   spec.slice(0, n).forEach((x, i) => {
     if (i) { p.addSpacer(4); hline(p); p.addSpacer(4); }
     const row = p.addStack(); row.centerAlignContent();
-    txt(row, x[0], Font.systemFont(11), C.mute); row.addSpacer(8);
-    const v = txt(row, x[1], Font.semiboldSystemFont(11), C.ink); v.minimumScaleFactor = 0.75;
+    txt(row, x[0], Font.systemFont(12), C.mute); row.addSpacer();
+    txt(row, x[1], Font.semiboldSystemFont(12), C.ink);
   });
 }
 function bigBlock(p, r, size) {
@@ -307,17 +309,17 @@ function bigBlock(p, r, size) {
   txt(u, [r.unit, r.sub].filter(Boolean).join(' ') || ' ', Font.semiboldSystemFont(12), C.ink).minimumScaleFactor = 0.8;
   txt(u, r.when, Font.systemFont(11), C.mute).minimumScaleFactor = 0.8;
 }
-function head(p, r, iconSize = 16) {
+function head(p, r, iconSize = 16, short = false) {
   const h = p.addStack(); h.centerAlignContent();
   const dot = h.addText('●'); dot.font = Font.systemFont(7); dot.textColor = r.col;
   h.addSpacer(4);
-  txt(h, `${r.cat} · ${r.kind}`.toUpperCase(), Font.heavySystemFont(9), C.mute);
+  txt(h, (short ? r.cat : `${r.cat} · ${r.kind}`).toUpperCase(), Font.heavySystemFont(9), C.mute);
   h.addSpacer();
   const img = h.addImage(SFSymbol.named(ICON[r.cat.toLowerCase()] || 'flag.checkered').image); img.imageSize = new Size(iconSize, iconSize); img.tintColor = r.col;
 }
-function progress(p, r, width) {
+function progress(p, r) {
   if (r.p === null) return false;
-  const img = p.addImage(bar(r, width)); img.imageSize = new Size(width, 6);
+  p.addImage(bar(r, 1200, 18));
   p.addSpacer(3);
   const l = p.addStack();
   txt(l, r.pl[0], Font.mediumSystemFont(9), C.mute); l.addSpacer();
@@ -364,11 +366,11 @@ function single(w, fam, data) {
   if (data.stale) { txt(w, 'offline · letzter Stand', Font.mediumSystemFont(9), C.mute); w.addSpacer(2); }
 
   if (fam === 'small') {
-    head(w, r, 13); w.addSpacer(4);
+    head(w, r, 13, true); w.addSpacer(4);
     txt(w, r.title, Font.boldSystemFont(14), C.ink, 2).minimumScaleFactor = 0.8;
     w.addSpacer();
     bigBlock(w, r, 50);
-    if (r.p !== null) { w.addSpacer(5); const img = w.addImage(bar(r, 128, 5)); img.imageSize = new Size(128, 5); }
+    if (r.p !== null) { w.addSpacer(6); w.addImage(bar(r, 600, 18)); }
     return w;
   }
 
@@ -379,10 +381,10 @@ function single(w, fam, data) {
     w.addSpacer();
     const mid = w.addStack(); mid.bottomAlignContent();
     const left = mid.addStack(); left.layoutVertically(); bigBlock(left, r, 54);
-    mid.addSpacer(14);
-    const right = mid.addStack(); right.layoutVertically(); right.size = new Size(150, 0);
-    specRows(right, r.spec.filter(x => !/Geschafft|vergangen$/.test(x[0])), 2);
-    if (r.p !== null) { w.addSpacer(8); progress(w, r, 300); }
+    mid.addSpacer(18);
+    const right = mid.addStack(); right.layoutVertically();
+    specRows(right, r.spec.filter(x => !DUP.test(x[0])), 2);
+    if (r.p !== null) { w.addSpacer(10); progress(w, r); }
     return w;
   }
 
@@ -391,14 +393,15 @@ function single(w, fam, data) {
   txt(w, r.title, Font.boldSystemFont(21), C.ink, 2).minimumScaleFactor = 0.8;
   if (r.note) { w.addSpacer(2); txt(w, r.note, Font.systemFont(13), C.mute, 2); }
   w.addSpacer();
-  const mid = w.addStack(); mid.bottomAlignContent();
-  const left = mid.addStack(); left.layoutVertically(); left.size = new Size(130, 0); bigBlock(left, r, 76);
-  mid.addSpacer(10); vline(mid); mid.addSpacer(10);
-  const right = mid.addStack(); right.layoutVertically();
-  specRows(right, r.spec.filter(x => !/Geschafft|vergangen$/.test(x[0])), r.subs.length ? 3 : 4);
-  if (r.p !== null) { w.addSpacer(12); progress(w, r, 310); }
+  const mid = w.addStack(); mid.bottomAlignContent(); mid.size = new Size(0, 112);
+  const left = mid.addStack(); left.layoutVertically(); left.size = new Size(130, 112); left.addSpacer(); bigBlock(left, r, 76);
+  mid.addSpacer(12); vline(mid); mid.addSpacer(12);
+  const right = mid.addStack(); right.layoutVertically(); right.size = new Size(0, 112); right.addSpacer();
+  specRows(right, r.spec.filter(x => !DUP.test(x[0])), 4);
+  if (r.p !== null) { w.addSpacer(14); progress(w, r); }
+  w.addSpacer();
   if (r.subs.length) {
-    w.addSpacer(12); hline(w); w.addSpacer(8);
+    hline(w); w.addSpacer(8);
     txt(w, 'KLEINE MILESTONES', Font.heavySystemFont(9), C.mute); w.addSpacer(4);
     for (const s of r.subs.slice(0, 3)) {
       const row = w.addStack(); row.centerAlignContent();
