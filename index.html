@@ -703,6 +703,10 @@ if(!IS_ART&&location.protocol.startsWith('http')){
         if(!Array.isArray(v.items))return this.push();
         const dirty=LS('et-dirty')==='1',synced=+LS('et-synced')||0;
         if(dirty&&!isSample&&(v.updated||0)<=synced)return this.push(); // nur hier geändert → hochladen
+        if(dirty&&!isSample&&!synced){ // erstes Verbinden mit eigenen, nicht hochgeladenen Etappen → fragen statt überschreiben
+          const mine=items.length,theirs=v.items.length;
+          if(confirm(`Erstes Verbinden: Dieses Gerät hat ${mine} Etappe${mine===1?'':'n'}, die noch nicht auf GitHub sind. Auf GitHub liegen ${theirs}.\n\nOK = die Version von diesem Gerät hochladen (ersetzt GitHub)\nAbbrechen = den Stand von GitHub laden`))return this.push();
+        }
         if(dirty&&!isSample){LS('et-backup',JSON.stringify(items))} // echter Konflikt: Stand des anderen Geräts gewinnt, lokale Kopie bleibt
         take(v);
         if(Date.now()-(v.updated||0)>7*DAY&&items.length)return this.push(); // Widget-Feed auffrischen
