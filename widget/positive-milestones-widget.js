@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-gray; icon-glyph: flag-checkered;
 
-// Positive milestones – Countdown-Widget (v2.2.2) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
+// Positive milestones – Countdown-Widget (v2.2.3) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
 // Liest milestones.json aus deinem privaten GitHub-Repo – dieselbe Datei, die die PWA schreibt.
 // Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile).
 // Parameter (optional, beim Widget eintragen): eine Kategorie („Familie“) zeigt nur diese Etappen,
@@ -393,11 +393,28 @@ function single(w, fam, data) {
   txt(w, r.title, Font.boldSystemFont(21), C.ink, 2).minimumScaleFactor = 0.8;
   if (r.note) { w.addSpacer(2); txt(w, r.note, Font.systemFont(13), C.mute, 2); }
   w.addSpacer();
-  const mid = w.addStack(); mid.bottomAlignContent(); mid.size = new Size(0, 112);
-  const left = mid.addStack(); left.layoutVertically(); left.size = new Size(130, 112); left.addSpacer(); bigBlock(left, r, 76);
+  const spec = r.spec.filter(x => !DUP.test(x[0]));
+  if (!r.subs.length) {
+    // Wenig Inhalt → Poster: riesige Zahl, Einheit daneben, Eckdaten über die volle Breite
+    const row = w.addStack(); row.bottomAlignContent();
+    const b = txt(row, r.big || '–', NUM(r.unit ? (r.note ? 118 : 146) : 80), r.col); b.minimumScaleFactor = 0.35;
+    row.addSpacer(12);
+    const u = row.addStack(); u.layoutVertically();
+    txt(u, r.unit || ' ', Font.boldSystemFont(17), C.ink).minimumScaleFactor = 0.8;
+    if (r.sub) txt(u, r.sub, Font.semiboldSystemFont(13), C.ink, 2).minimumScaleFactor = 0.8;
+    u.addSpacer(2);
+    txt(u, r.when, Font.systemFont(12), C.mute, 2).minimumScaleFactor = 0.8;
+    u.addSpacer(r.unit ? 14 : 6);
+    row.addSpacer();
+    if (spec.length) { w.addSpacer(12); hline(w); w.addSpacer(6); specRows(w, spec, r.note ? 2 : 3); }
+    if (r.p !== null) { w.addSpacer(14); progress(w, r); }
+    return w;
+  }
+  const mid = w.addStack(); mid.bottomAlignContent(); mid.size = new Size(0, 124);
+  const left = mid.addStack(); left.layoutVertically(); left.size = new Size(140, 124); left.addSpacer(); bigBlock(left, r, 92);
   mid.addSpacer(12); vline(mid); mid.addSpacer(12);
-  const right = mid.addStack(); right.layoutVertically(); right.size = new Size(0, 112); right.addSpacer();
-  specRows(right, r.spec.filter(x => !DUP.test(x[0])), 4);
+  const right = mid.addStack(); right.layoutVertically(); right.size = new Size(0, 124); right.addSpacer();
+  specRows(right, spec, 4);
   if (r.p !== null) { w.addSpacer(14); progress(w, r); }
   if (r.subs.length) {
     w.addSpacer(16); hline(w); w.addSpacer(8);
