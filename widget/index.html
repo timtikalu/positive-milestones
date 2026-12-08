@@ -68,10 +68,10 @@
   const ok = document.getElementById('ok');
   const FILE = 'positive-milestones-widget.js';
   let code = null;
-  fetch(FILE, { cache: 'no-store' }).then(r => r.text()).then(t => { code = t; }).catch(() => {});
+  fetch(FILE + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { code = t; }).catch(() => {});
   document.getElementById('copy').addEventListener('click', async () => {
     try {
-      if (!code) code = await (await fetch(FILE, { cache: 'no-store' })).text();
+      if (!code) code = await (await fetch(FILE + '?t=' + Date.now(), { cache: 'no-store' })).text();
       await navigator.clipboard.writeText(code);
       ok.textContent = '✓ Kopiert – jetzt in Scriptable einsetzen.';
     } catch {

@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-gray; icon-glyph: flag-checkered;
 
-// Positive milestones – Countdown-Widget (v2.1.2) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
+// Positive milestones – Countdown-Widget (v2.1.3) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
 // Liest milestones.json aus deinem privaten GitHub-Repo – dieselbe Datei, die die PWA schreibt.
 // Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile).
 // Parameter (optional, beim Widget eintragen): eine Kategorie („Familie“) zeigt nur diese Etappen,
@@ -78,7 +78,9 @@ function prepare(data) {
     if (next.some(e => (e.cat || '').toLowerCase() === q)) next = next.filter(e => (e.cat || '').toLowerCase() === q);
     else { const i = next.findIndex(e => `${e.title} ${e.label || ''}`.toLowerCase().includes(q)); if (i > 0) next.unshift(next.splice(i, 1)[0]); }
   }
-  return { next, updated: data.updated || 0, q };
+  // Liste: jede Etappe nur einmal (nächster Termin); Messband bekommt alle Termine
+  const seen = new Set(), uniq = next.filter(e => { const k = e.title + '|' + (e.color || ''); if (seen.has(k)) return false; seen.add(k); return true; });
+  return { next: uniq, all: next, updated: data.updated || 0, q };
 }
 
 // ---------- Countdown ----------
@@ -275,7 +277,7 @@ async function build(fam) {
     if (more.length) rows(w, more);
     if (more.length) w.addSpacer(10); else w.addSpacer();
     if (data.stale) { txt(w, 'offline · letzter Stand', Font.mediumSystemFont(9), C.mute); w.addSpacer(2); }
-    const img = w.addImage(ruler(list, 310)); img.imageSize = new Size(310, 34); img.centerAlignImage();
+    const img = w.addImage(ruler(data.all || list, 310)); img.imageSize = new Size(310, 34); img.centerAlignImage();
   }
   return w;
 }
