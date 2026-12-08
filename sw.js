@@ -1,6 +1,6 @@
 // Positive milestones – Service Worker
 // App-Shell offline aus dem Cache, GitHub-API immer übers Netz.
-const CACHE = 'milestones-v2.1.0';
+const CACHE = 'milestones-v2.2.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

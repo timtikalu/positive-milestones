@@ -19,6 +19,7 @@ Das Widget liest nur `feed`, damit es die Wiederholungslogik nicht kennen muss. 
 - Contents-API `GET/PUT /repos/{repo}/contents/milestones.json`, Fine-grained PAT im localStorage (`et-token`, `et-gh-repo`).
 - `et-dirty` = lokale Änderung noch nicht hochgeladen; `et-synced` = `updated` des zuletzt gesehenen oder geschriebenen Stands; `et-sha` = sha der Datei.
 - Bei 409/422 sha neu holen, dann erneut schreiben (letzter Schreiber gewinnt).
+- Alle 90 s `pull()` bei sichtbarem Fenster (nicht bei offenem Formular oder laufendem Upload); gleicher sha und nichts lokal offen → kein `render()`.
 - Läuft die Seite als Claude-Artefakt (`window.claude`), speichert sie stattdessen im Claude-Konto. Dieser Zweig bleibt erhalten.
 
 ## Widget (`widget/positive-milestones-widget.js`)

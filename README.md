@@ -32,7 +32,7 @@ Die Etappen landen also nie im öffentlichen Repo.
 Das App-Token liegt im `localStorage` des jeweiligen Geräts, das Widget-Token in der Scriptable-Keychain. Im Code steht keins von beiden.
 
 ## Sync-Verhalten
-- Laden beim Öffnen, beim Zurückkehren in die App und wenn das Netz zurückkommt. Speichern 1,5 s nach einer Änderung (= ein Commit im Daten-Repo).
+- Laden beim Öffnen, beim Zurückkehren in die App, wenn das Netz zurückkommt und bei geöffnetem Fenster alle 90 s (neu gezeichnet wird nur, wenn sich die Datei geändert hat). Speichern 1,5 s nach einer Änderung (= ein Commit im Daten-Repo).
 - Offline bleibt alles lokal und wird später hochgeladen.
 - Zwei Geräte gleichzeitig: Wer zuletzt speichert, gewinnt. Wurde auf beiden Geräten offline geändert, gewinnt der Stand im Repo. Die lokale Version bleibt dann als `et-backup` im localStorage.
 - Mit jedem Speichern schreibt die App auch einen **Feed** für das Widget: die nächsten Termine der kommenden 400 Tage, je wiederkehrender Etappe höchstens 8. Wurde länger als 7 Tage nicht gespeichert, frischt die App den Feed beim Öffnen auf.

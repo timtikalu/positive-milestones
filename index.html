@@ -696,7 +696,9 @@ if(!IS_ART&&location.protocol.startsWith('http')){
           if(isSample){state('Verbunden – im Repo liegen noch keine Etappen. Leg deine erste an.','verbunden');return}
           return this.push()}
         if(!r.ok){const[a,b]=err(r);state(a,b);return}
-        const j=await r.json();sha=j.sha;LS('et-sha',sha);
+        const j=await r.json();
+        if(j.sha&&j.sha===sha&&LS('et-dirty')!=='1'&&!isSample){state('Synchronisiert mit GitHub – App und Widget sind auf demselben Stand.','synchron');return} // nichts Neues → nicht neu zeichnen
+        sha=j.sha;LS('et-sha',sha);
         let v={};try{v=JSON.parse(b64d(j.content))}catch(e){}
         if(!Array.isArray(v.items))return this.push();
         const dirty=LS('et-dirty')==='1',synced=+LS('et-synced')||0;
@@ -736,6 +738,8 @@ if(!IS_ART&&location.protocol.startsWith('http')){
   sync.pull();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync.pull()});
   addEventListener('online',()=>sync.pull());
+  // Bei geöffnetem Fenster alle 90 s nach Änderungen anderer Geräte schauen – nicht während gerade bearbeitet oder gespeichert wird
+  setInterval(()=>{if(!document.hidden&&$('ov').hidden&&!busy&&navigator.onLine&&cfg().tok)sync.pull()},90000);
 }
 }
 </script>
