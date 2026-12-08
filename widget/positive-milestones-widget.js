@@ -2,10 +2,11 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-gray; icon-glyph: flag-checkered;
 
-// Positive milestones – Countdown-Widget (v2.0) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
+// Positive milestones – Countdown-Widget (v2.1) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
 // Liest milestones.json aus deinem privaten GitHub-Repo – dieselbe Datei, die die PWA schreibt.
 // Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile).
-// Parameter (optional, beim Widget eintragen): eine Kategorie- bzw. Titel-Suche, z. B. „Familie“ oder „Urlaub“.
+// Parameter (optional, beim Widget eintragen): eine Kategorie („Familie“) zeigt nur diese Etappen,
+// ein Stück eines Titels („Luisa“) heftet diese Etappe groß nach links.
 //
 // Zugangsdaten (Repo + Token) liegen in der Scriptable-Keychain, nicht im Skript.
 // Beim ersten Start in der Scriptable-App wirst du danach gefragt.
@@ -18,7 +19,7 @@ const CACHE = fm.joinPath(fm.documentsDirectory(), 'positive-milestones-cache.js
 
 const C = {
   bg: new Color('#0a0a0a'), bg2: new Color('#161614'), ink: new Color('#f2f2ef'),
-  mute: new Color('#8d8d86'), line: new Color('#2a2a28'), acc: new Color('#ff4f12'),
+  mute: new Color('#8d8d86'), line: new Color('#2a2a28'), rule: new Color('#3b3b37'), acc: new Color('#ff4f12'),
 };
 const DAY = 864e5, H48 = 48 * 36e5;
 
@@ -72,7 +73,11 @@ function prepare(data) {
   const now = Date.now(), d0 = sod(now).getTime();
   const q = (args.widgetParameter || '').trim().toLowerCase();
   let next = (data.feed || []).filter(e => e.t >= (e.allDay ? d0 : now - 60e3));
-  if (q) next = next.filter(e => `${e.title} ${e.label || ''} ${e.cat || ''}`.toLowerCase().includes(q));
+  if (q) {
+    // Parameter = Kategorie → nur diese Etappen; sonst = Titel → diese Etappe groß links, Rest wie gewohnt
+    if (next.some(e => (e.cat || '').toLowerCase() === q)) next = next.filter(e => (e.cat || '').toLowerCase() === q);
+    else { const i = next.findIndex(e => `${e.title} ${e.label || ''}`.toLowerCase().includes(q)); if (i > 0) next.unshift(next.splice(i, 1)[0]); }
+  }
   return { next, updated: data.updated || 0, q };
 }
 
@@ -111,15 +116,64 @@ function colorOf(e) {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 40 ? C.ink : new Color(h); // Schwarz („Privat“) auf dunklem Grund → Off-White
 }
 
-// ---------- Bausteine ----------
+// ---------- Typo & Bausteine ----------
+// Große Zahlen: schmal und schwarz wie die Archivo-„narrow“-Ziffern der App
+const NUM = s => Font.custom('HelveticaNeue-CondensedBlack', s);
+const ICON = { familie: 'heart.fill', privat: 'star.fill', 'gesundheit & sport': 'figure.run', projekt: 'hammer.fill', lernen: 'book.fill', job: 'briefcase.fill' };
+
 function txt(stack, s, font, color, lines = 1) {
   const t = stack.addText(s); t.font = font; t.textColor = color; t.lineLimit = lines; return t;
 }
-function dotRow(w, e, size) {
-  const r = w.addStack(); r.centerAlignContent();
-  const d = r.addText('●'); d.font = Font.systemFont(size - 5); d.textColor = colorOf(e);
-  r.addSpacer(5);
-  return r;
+function hline(p) { const l = p.addStack(); l.size = new Size(0, 0.5); l.backgroundColor = C.rule; l.addSpacer(); }
+function vline(p) { const l = p.addStack(); l.layoutVertically(); l.size = new Size(0.5, 0); l.backgroundColor = C.rule; l.addSpacer(); }
+const unitOf = c => c.unit ? c.unit.split(' ')[0] : '';
+function listDate(e) {
+  const df = new DateFormatter(); df.locale = 'de_DE';
+  df.dateFormat = e.allDay ? 'EEE d. MMM' : 'EEE d. MMM, HH:mm';
+  return df.string(new Date(e.t)).replace(/\.,? /, ' ');
+}
+
+// Hervorgehobene Etappe: Kategorie, Titel, große Zahl, Einheit + Datum, Symbol
+function featured(p, e, { numSize, titleSize, showIcon = true }) {
+  const col = colorOf(e), c = countdown(e);
+  const chip = p.addStack(); chip.centerAlignContent();
+  const dot = chip.addText('●'); dot.font = Font.systemFont(7); dot.textColor = col;
+  chip.addSpacer(4);
+  txt(chip, (e.cat || 'Milestone').toUpperCase(), Font.heavySystemFont(9), C.mute);
+  p.addSpacer(3);
+  txt(p, e.title, Font.boldSystemFont(titleSize), C.ink, 2).minimumScaleFactor = 0.8;
+  p.addSpacer();
+  const n = txt(p, c.big, NUM(c.unit ? numSize : numSize * 0.62), col);
+  n.minimumScaleFactor = 0.4;
+  p.addSpacer(1);
+  const bot = p.addStack(); bot.bottomAlignContent();
+  const info = bot.addStack(); info.layoutVertically();
+  txt(info, (c.unit ? c.unit + (e.label ? ' bis ' + e.label : '') : e.label || 'Es ist so weit'), Font.semiboldSystemFont(12), C.ink);
+  txt(info, dateText(e, false), Font.systemFont(11), C.mute);
+  if (showIcon) {
+    bot.addSpacer();
+    const sym = SFSymbol.named(ICON[(e.cat || '').toLowerCase()] || 'flag.checkered');
+    const img = bot.addImage(sym.image); img.imageSize = new Size(18, 18); img.tintColor = col;
+  }
+}
+
+// Listenzeile: Titel + Datum links, Zahl + Einheit rechtsbündig in Etappenfarbe
+function row(p, e, numSize = 26) {
+  const c = countdown(e), r = p.addStack(); r.centerAlignContent();
+  const l = r.addStack(); l.layoutVertically();
+  txt(l, e.title, Font.boldSystemFont(14), C.ink).minimumScaleFactor = 0.8;
+  l.addSpacer(1);
+  txt(l, (e.label ? e.label + ' · ' : '') + listDate(e), Font.systemFont(11), C.mute);
+  r.addSpacer(8);
+  const n = r.addStack(); n.layoutVertically(); n.size = new Size(56, 0);
+  const a = n.addStack(); a.addSpacer();
+  const b = txt(a, c.big, NUM(c.unit ? numSize : numSize * 0.7), colorOf(e)); b.minimumScaleFactor = 0.5;
+  const u = n.addStack(); u.addSpacer();
+  txt(u, unitOf(c) || ' ', Font.mediumSystemFont(10), C.mute);
+}
+
+function rows(p, list) {
+  list.forEach((e, i) => { if (i) { p.addSpacer(); hline(p); p.addSpacer(); } row(p, e); });
 }
 
 // Messband: die nächsten 60 Tage, Heute links, Etappen als farbige Punkte
@@ -166,10 +220,10 @@ async function build(fam) {
     const e = list[0], c = e ? countdown(e) : { big: '–', unit: '' };
     const s = w.addStack(); s.layoutVertically(); s.centerAlignContent();
     const top = s.addStack(); top.addSpacer();
-    const b = top.addText(c.big); b.font = Font.heavySystemFont(c.big.length > 3 ? 13 : 22); b.minimumScaleFactor = 0.5; b.lineLimit = 1;
+    const b = top.addText(c.big); b.font = NUM(c.big.length > 3 ? 15 : 24); b.minimumScaleFactor = 0.5; b.lineLimit = 1;
     top.addSpacer();
     const bot = s.addStack(); bot.addSpacer();
-    const u = bot.addText(c.unit ? c.unit.split(' ')[0] : (e ? '★' : ' ')); u.font = Font.mediumSystemFont(10);
+    const u = bot.addText(c.unit ? unitOf(c) : (e ? '★' : ' ')); u.font = Font.mediumSystemFont(10);
     bot.addSpacer();
     return w;
   }
@@ -177,63 +231,52 @@ async function build(fam) {
     const e = list[0];
     if (!e) { txt(w, 'Milestones', Font.boldSystemFont(14), Color.white()); txt(w, empty, Font.systemFont(12), Color.white(), 2); return w; }
     const c = countdown(e);
-    txt(w, e.title, Font.boldSystemFont(14), Color.white());
-    const t = txt(w, c.unit ? `${c.big} ${c.unit}` : c.big, Font.heavySystemFont(20), Color.white()); t.minimumScaleFactor = 0.6;
-    txt(w, dateText(e), Font.systemFont(11), Color.white());
+    const r = w.addStack(); r.centerAlignContent();
+    const b = txt(r, c.big, NUM(c.unit ? 34 : 24), Color.white()); b.minimumScaleFactor = 0.5;
+    r.addSpacer(6);
+    const l = r.addStack(); l.layoutVertically();
+    txt(l, e.title, Font.boldSystemFont(13), Color.white(), 2);
+    txt(l, [unitOf(c), listDate(e)].filter(Boolean).join(' · '), Font.systemFont(11), Color.white());
     return w;
   }
 
   // ---------- Home-Bildschirm ----------
   const g = new LinearGradient(); g.colors = [C.bg2, C.bg]; g.locations = [0, 1]; w.backgroundGradient = g;
   const small = fam === 'small', large = fam === 'large' || fam === 'extraLarge';
-  w.setPadding(small ? 13 : 15, 15, small ? 11 : 13, 15);
-
-  const head = w.addStack(); head.centerAlignContent();
-  txt(head, small ? 'MILESTONES' : 'POSITIVE MILESTONES', Font.heavySystemFont(10), C.mute);
-  head.addSpacer();
-  if (data.stale) txt(head, 'offline', Font.mediumSystemFont(9), C.mute);
-  else if (!small && data.q) txt(head, data.q.toUpperCase(), Font.heavySystemFont(9), C.acc);
-  w.addSpacer(small ? 5 : 7);
+  w.setPadding(14, 15, 14, 15);
 
   if (!list.length) {
+    txt(w, 'POSITIVE MILESTONES', Font.heavySystemFont(9), C.mute);
+    w.addSpacer(6);
     txt(w, empty, Font.semiboldSystemFont(14), C.ink, 3);
     w.addSpacer();
     return w;
   }
 
-  const e = list[0], col = colorOf(e), c = countdown(e);
-  const tr = dotRow(w, e, 14);
-  txt(tr, e.title, Font.boldSystemFont(small ? 14 : 16), C.ink, small ? 2 : 1);
-  if (e.label) { const l = txt(w, e.label, Font.mediumSystemFont(11), C.mute); if (!small) l.lineLimit = 1; }
-  w.addSpacer(small ? 0 : 2);
-
-  const row = w.addStack(); row.bottomAlignContent();
-  const big = row.addText(c.big); big.font = Font.heavySystemFont(large ? 68 : small ? 44 : 50); big.textColor = col; big.minimumScaleFactor = 0.45; big.lineLimit = 1;
-  row.addSpacer(6);
-  const us = row.addStack(); us.layoutVertically();
-  txt(us, c.unit, Font.semiboldSystemFont(12), C.mute);
-  us.addSpacer(large ? 12 : 8);
-  txt(w, dateText(e, !small), Font.systemFont(11), C.mute);
-
-  if (!small) {
-    w.addSpacer(large ? 10 : 7);
-    const n = large ? 6 : 2;
-    for (const x of list.slice(1, 1 + n)) {
-      const r = dotRow(w, x, 13);
-      const ts = r.addStack(); ts.layoutVertically();
-      txt(ts, x.title, Font.semiboldSystemFont(13), C.ink);
-      if (large) txt(ts, (x.label ? x.label + ' · ' : '') + dateText(x), Font.systemFont(10), C.mute);
-      r.addSpacer(8);
-      txt(r, short(x), Font.heavySystemFont(13), x.t - Date.now() < 7 * DAY ? C.acc : C.ink);
-      w.addSpacer(large ? 6 : 4);
-    }
-    if (large) {
-      w.addSpacer();
-      const img = w.addImage(ruler(list, 310)); img.imageSize = new Size(310, 34); img.centerAlignImage();
-      return w;
-    }
+  const [first, ...rest] = list;
+  if (small) {
+    featured(w, first, { numSize: 58, titleSize: 14 });
+    return w;
   }
-  w.addSpacer();
+
+  // Kopf: hervorgehobene Etappe links │ die nächsten drei rechts
+  const top = w.addStack();
+  if (large) top.size = new Size(0, 150);
+  const left = top.addStack(); left.layoutVertically(); left.size = new Size(large ? 132 : 116, 0);
+  featured(left, first, { numSize: large ? 72 : 64, titleSize: 15 });
+  top.addSpacer(12); vline(top); top.addSpacer(12);
+  const right = top.addStack(); right.layoutVertically();
+  if (rest.length) rows(right, rest.slice(0, 3));
+  else { txt(right, 'Danach ist noch nichts geplant.', Font.systemFont(12), C.mute, 2); right.addSpacer(); }
+
+  if (large) {
+    const more = rest.slice(3, 6);
+    w.addSpacer(10); hline(w); w.addSpacer(10);
+    if (more.length) rows(w, more);
+    if (more.length) w.addSpacer(10); else w.addSpacer();
+    if (data.stale) { txt(w, 'offline · letzter Stand', Font.mediumSystemFont(9), C.mute); w.addSpacer(2); }
+    const img = w.addImage(ruler(list, 310)); img.imageSize = new Size(310, 34); img.centerAlignImage();
+  }
   return w;
 }
 
