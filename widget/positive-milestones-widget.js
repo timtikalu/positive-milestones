@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-gray; icon-glyph: flag-checkered;
 
-// Positive milestones – Countdown-Widget (v2.1) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
+// Positive milestones – Countdown-Widget (v2.1.1) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
 // Liest milestones.json aus deinem privaten GitHub-Repo – dieselbe Datei, die die PWA schreibt.
 // Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile).
 // Parameter (optional, beim Widget eintragen): eine Kategorie („Familie“) zeigt nur diese Etappen,
@@ -118,7 +118,7 @@ function colorOf(e) {
 
 // ---------- Typo & Bausteine ----------
 // Große Zahlen: schmal und schwarz wie die Archivo-„narrow“-Ziffern der App
-const NUM = s => Font.custom('HelveticaNeue-CondensedBlack', s);
+const NUM = s => new Font('HelveticaNeue-CondensedBlack', s);
 const ICON = { familie: 'heart.fill', privat: 'star.fill', 'gesundheit & sport': 'figure.run', projekt: 'hammer.fill', lernen: 'book.fill', job: 'briefcase.fill' };
 
 function txt(stack, s, font, color, lines = 1) {
