@@ -154,7 +154,7 @@ textarea.json{width:100%;min-height:160px;border:1px solid var(--line);border-ra
   <details class="box"><summary>Daten sichern oder importieren</summary>
     <p class="meta">Kopiere deine Etappen als JSON zur Sicherung oder zum Umzug in die App, oder füge gesicherte Daten ein und importiere sie.</p>
     <textarea class="json" id="json" spellcheck="false"></textarea>
-    <div class="row"><button class="btn" id="copy">Kopieren</button><button class="btn" id="imp">Importieren</button><span class="meta" id="jmsg"></span></div>
+    <div class="row"><button class="btn" id="copy">Kopieren</button><button class="btn solid" id="clip">Aus Zwischenablage importieren</button><button class="btn" id="imp">Feld importieren</button><span class="meta" id="jmsg"></span></div>
   </details>
 </div></section>
 
@@ -625,9 +625,17 @@ $('goToday').onclick=goToday;
 $('cat').onchange=e=>{cat=e.target.value;render()};
 $('showDone').onchange=e=>{showDone=e.target.checked;render()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('json').value);$('jmsg').textContent='Kopiert.'}catch(e){$('json').select();$('jmsg').textContent='Markiert – jetzt mit Strg/Cmd+C kopieren.'}};
-$('imp').onclick=()=>{try{const v=JSON.parse($('json').value);if(!Array.isArray(v))throw 0;
-  const clean=v.map(x=>norm({...x,id:''})).filter(x=>x.title&&ok(x));items=clean;persist();render();$('jmsg').textContent=`${clean.length} Etappen importiert.`}
-  catch(e){$('jmsg').textContent='Das ist kein gültiges Etappen-JSON.'}};
+function importText(t){
+  // akzeptiert das Etappen-Array aus „Kopieren“ und auch eine komplette milestones.json ({items:[…]}); Text rund ums JSON wird ignoriert
+  try{const raw=String(t||'').trim(),m=raw.match(/[\[{][\s\S]*[\]}]/);let v=JSON.parse(m?m[0]:raw);
+    if(v&&!Array.isArray(v)&&Array.isArray(v.items))v=v.items;if(!Array.isArray(v))throw 0;
+    const clean=v.map(x=>norm({...x,id:''})).filter(x=>x.title&&ok(x));if(!clean.length)throw 0;
+    if(items.length&&!isSample&&!confirm(`${clean.length} Etappen importieren? Die ${items.length} vorhandenen werden ersetzt.`))return;
+    items=clean;persist();render();$('jmsg').textContent=`✓ ${clean.length} Etappen importiert.`+(sync&&localStorage.getItem('et-token')?' Wird mit GitHub synchronisiert …':' Für alle Geräte unten „Sync über GitHub“ verbinden.')}
+  catch(e){$('jmsg').textContent='Das ist kein gültiges Etappen-JSON. Im Artefakt „Kopieren“ tippen und erneut versuchen.'}}
+$('imp').onclick=()=>importText($('json').value);
+$('clip').onclick=async()=>{try{importText(await navigator.clipboard.readText())}
+  catch(e){$('json').value='';$('json').focus();$('jmsg').textContent='Kein Zugriff auf die Zwischenablage – bitte ins leere Feld einfügen und „Feld importieren“ tippen.'}};
 
 const ro=new ResizeObserver(()=>queue());ro.observe($('fig'));
 setInterval(tick,1000);
