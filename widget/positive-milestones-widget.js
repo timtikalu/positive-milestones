@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: deep-gray; icon-glyph: flag-checkered;
 
-// Positive milestones – Countdown-Widget (v2.1.1) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
+// Positive milestones – Countdown-Widget (v2.1.2) für Scriptable · iPhone, iPad (und Mac über die iPhone-Widgets)
 // Liest milestones.json aus deinem privaten GitHub-Repo – dieselbe Datei, die die PWA schreibt.
 // Größen: klein, mittel, groß (mit 60-Tage-Messband), Sperrbildschirm (rechteckig, rund, Textzeile).
 // Parameter (optional, beim Widget eintragen): eine Kategorie („Familie“) zeigt nur diese Etappen,
@@ -87,7 +87,7 @@ function countdown(e) {
   const now = Date.now(), ms = e.t - now, d = Math.round((sod(e.t) - sod(now)) / DAY);
   if (e.allDay && d === 0) return { big: 'Heute', unit: '' };
   if (!e.allDay && ms <= 0) return { big: 'Jetzt', unit: '' };
-  if (ms > 0 && ms < H48) {
+  if (!e.allDay && ms > 0 && ms < H48) { // Stunden nur bei Terminen mit Uhrzeit
     if (ms < 36e5) return { big: String(Math.max(1, Math.ceil(ms / 6e4))), unit: 'Min' };
     return { big: String(Math.floor(ms / 36e5)), unit: 'Std ' + Math.floor(ms % 36e5 / 6e4) + ' Min' };
   }
@@ -148,8 +148,8 @@ function featured(p, e, { numSize, titleSize, showIcon = true }) {
   p.addSpacer(1);
   const bot = p.addStack(); bot.bottomAlignContent();
   const info = bot.addStack(); info.layoutVertically();
-  txt(info, (c.unit ? c.unit + (e.label ? ' bis ' + e.label : '') : e.label || 'Es ist so weit'), Font.semiboldSystemFont(12), C.ink);
-  txt(info, dateText(e, false), Font.systemFont(11), C.mute);
+  txt(info, c.unit || 'Es ist so weit', Font.semiboldSystemFont(12), C.ink);
+  const sub = txt(info, (e.label ? e.label + ' · ' : '') + dateText(e, false), Font.systemFont(11), C.mute); sub.minimumScaleFactor = 0.8;
   if (showIcon) {
     bot.addSpacer();
     const sym = SFSymbol.named(ICON[(e.cat || '').toLowerCase()] || 'flag.checkered');
@@ -161,11 +161,11 @@ function featured(p, e, { numSize, titleSize, showIcon = true }) {
 function row(p, e, numSize = 26) {
   const c = countdown(e), r = p.addStack(); r.centerAlignContent();
   const l = r.addStack(); l.layoutVertically();
-  txt(l, e.title, Font.boldSystemFont(14), C.ink).minimumScaleFactor = 0.8;
+  txt(l, e.title, Font.boldSystemFont(14), C.ink);
   l.addSpacer(1);
   txt(l, (e.label ? e.label + ' · ' : '') + listDate(e), Font.systemFont(11), C.mute);
-  r.addSpacer(8);
-  const n = r.addStack(); n.layoutVertically(); n.size = new Size(56, 0);
+  r.addSpacer();
+  const n = r.addStack(); n.layoutVertically(); n.size = new Size(52, 0);
   const a = n.addStack(); a.addSpacer();
   const b = txt(a, c.big, NUM(c.unit ? numSize : numSize * 0.7), colorOf(e)); b.minimumScaleFactor = 0.5;
   const u = n.addStack(); u.addSpacer();
